@@ -30,17 +30,18 @@ import (
 )
 
 type Server struct {
-	cfg            config.Config
-	db             *sqlstore.DB
-	files          *filestore.Store
-	sessions       *sessionstore.Manager
-	mailer         *mailintegration.Mailer
-	picui          *picui.Client
-	picuiPendingMu sync.Mutex
-	jsonMu         sync.Mutex
-	authMu         sync.Mutex
-	mux            *http.ServeMux
-	legacy         http.Handler
+	cfg              config.Config
+	db               *sqlstore.DB
+	files            *filestore.Store
+	sessions         *sessionstore.Manager
+	mailer           *mailintegration.Mailer
+	picui            *picui.Client
+	picuiPendingMu   sync.Mutex
+	jsonMu           sync.Mutex
+	authMu           sync.Mutex
+	bangumiRefreshMu [32]sync.Mutex
+	mux              *http.ServeMux
+	legacy           http.Handler
 }
 
 func New(cfg config.Config, db *sqlstore.DB, files *filestore.Store, sessions *sessionstore.Manager) (*Server, error) {
@@ -81,6 +82,8 @@ func New(cfg config.Config, db *sqlstore.DB, files *filestore.Store, sessions *s
 }
 
 func (s *Server) routes() {
+	s.mux.HandleFunc("/api/contests/v1/", s.contests)
+	s.mux.HandleFunc("/contests/", s.contestPage)
 	s.mux.HandleFunc("/api/health.php", s.health)
 	s.mux.HandleFunc("/api/test.php", s.test)
 	s.mux.HandleFunc("/api/public/v1/clubs.php", s.publicClubs)
@@ -106,6 +109,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("/api/notifications.php", s.notifications)
 	s.mux.HandleFunc("/api/narrative_auth.php", s.narrativeAuth)
 	s.mux.HandleFunc("/api/feedback.php", s.feedback)
+	s.mux.HandleFunc("/api/opinion_letters.php", s.opinionLetters)
 	s.mux.HandleFunc("/api/joint_letter.php", s.jointLetter)
 	s.mux.HandleFunc("/admin/joint-letter.html", s.jointLetterAdminPage)
 	s.mux.HandleFunc("/api/bot.php", s.bot)
@@ -147,23 +151,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("/api/galonly_booths.php", s.galonlyBooths)
 	s.mux.HandleFunc("/api/galonly_public.php", s.galonlyPublic)
 	s.mux.HandleFunc("/api/galonly_staff.php", s.galonlyStaff)
-	s.mux.HandleFunc("/api/vote_projects.php", s.voteProjects)
-	s.mux.HandleFunc("/api/vote_nominations.php", s.voteNominations)
-	s.mux.HandleFunc("/api/vote_stages.php", s.voteStagesAPI)
-	s.mux.HandleFunc("/api/vote_votes.php", s.voteVotes)
-	s.mux.HandleFunc("/api/vote_matches.php", s.voteMatches)
-	s.mux.HandleFunc("/api/vote_sources.php", s.voteSources)
 	s.mux.HandleFunc("/api/quiz_hub.php", s.quizHub)
 	s.mux.HandleFunc("/api/migrate_publications.php", s.migratePublications)
-	s.mux.HandleFunc("/api/moe_contests.php", s.voteProjects)
-	s.mux.HandleFunc("/api/twelve_contests.php", s.voteProjects)
-	s.mux.HandleFunc("/api/moe_stages.php", s.voteStagesAPI)
-	s.mux.HandleFunc("/api/twelve_rounds.php", s.voteStagesAPI)
-	s.mux.HandleFunc("/api/moe_votes.php", s.voteVotes)
-	s.mux.HandleFunc("/api/twelve_votes.php", s.voteVotes)
-	s.mux.HandleFunc("/api/moe_matches.php", s.voteMatches)
-	s.mux.HandleFunc("/api/moe_candidates.php", s.voteNominations)
-	s.mux.HandleFunc("/api/twelve_works.php", s.voteNominations)
 	s.mux.HandleFunc("/api/backgrounds.php", s.backgrounds)
 	s.mux.HandleFunc("/api/vndb_search.php", s.vndbSearch)
 	s.mux.HandleFunc("/api/vndb_proxy.php", s.vndbProxy)
@@ -192,7 +181,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w = privateResponseWriter{w}
 	}
 	switch r.URL.Path {
-	case "/api/feedback.php", "/api/submit.php", "/api/submit_event.php", "/api/submit_publication.php", "/api/toggle_visibility.php", "/api/manuscripts.php", "/api/projects.php", "/api/project_items.php", "/api/project_participations.php", "/api/project_files.php":
+	case "/api/feedback.php", "/api/submit_event.php", "/api/submit_publication.php", "/api/manuscripts.php", "/api/projects.php", "/api/project_items.php", "/api/project_participations.php", "/api/project_files.php":
 		s.jsonMu.Lock()
 		defer s.jsonMu.Unlock()
 	}
@@ -619,12 +608,24 @@ func (s *Server) static(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	clean := path.Clean("/" + r.URL.Path)
+	if clean == "/column" || clean == "/column/index.html" || clean == "/admin/club_manager.html" || clean == "/admin/contests" || strings.HasPrefix(clean, "/admin/contests/") && strings.HasSuffix(clean, ".html") {
+		// Entry HTML selects the release's hashed assets. Never validate an old
+		// document against timestamps inherited from deployment archives.
+		w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate")
+		r = r.Clone(r.Context())
+		r.Header.Del("If-Modified-Since")
+		r.Header.Del("If-None-Match")
+	}
 	// Protect collection records and the admin document on case-insensitive hosts too.
 	if strings.EqualFold(path.Base(clean), jointLetterFile) {
 		http.NotFound(w, r)
 		return
 	}
-	if strings.EqualFold(clean, "/admin/joint-letter.html") {
+	if strings.EqualFold(clean, "/opinion-letter.html") {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+	}
+	if strings.EqualFold(clean, "/admin/joint-letter.html") || strings.EqualFold(clean, "/admin/opinion-letters.html") {
 		if _, ok := s.adminUserID(r); !ok {
 			s.adminDenied(w, r)
 			return

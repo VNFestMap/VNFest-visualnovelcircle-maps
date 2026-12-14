@@ -15,6 +15,8 @@ import (
 
 const bangumiResponseLimit = 2 << 20
 
+var errBangumiReauthorization = errors.New("Bangumi authorization expired")
+
 func (s *Server) bangumiAccount(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
@@ -54,7 +56,8 @@ func (s *Server) bangumiAccount(w http.ResponseWriter, r *http.Request) {
 	limit := boundedQueryInt(r, "limit", 100, 1, 100)
 	offset := boundedQueryInt(r, "offset", 0, 0, 100000)
 	var username, accessCipher string
-	err := s.db.QueryRowContext(r.Context(), `SELECT bangumi_username,access_token_ciphertext FROM bangumi_bindings WHERE vnfmap_user_id=? LIMIT 1`, userID).Scan(&username, &accessCipher)
+	var bangumiID int64
+	err := s.db.QueryRowContext(r.Context(), `SELECT bangumi_user_id,bangumi_username,access_token_ciphertext FROM bangumi_bindings WHERE vnfmap_user_id=? LIMIT 1`, userID).Scan(&bangumiID, &username, &accessCipher)
 	if errors.Is(err, sql.ErrNoRows) {
 		writeJSONStatus(w, http.StatusForbidden, map[string]any{"success": false, "message": "请先绑定 Bangumi 账号"})
 		return
@@ -70,11 +73,17 @@ func (s *Server) bangumiAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	endpoint := s.bangumiAPIURL() + "/v0/users/" + url.PathEscape(username) + "/collections?subject_type=4&type=2&limit=" + strconv.Itoa(limit) + "&offset=" + strconv.Itoa(offset)
 	status, payload, err := s.bangumiRequest(r, http.MethodGet, endpoint, accessToken, nil)
-	if err != nil || status == http.StatusUnauthorized {
+	if err == nil && status == http.StatusUnauthorized {
+		accessToken, err = s.refreshBangumiAccess(r, userID, bangumiID, accessCipher)
+		if err == nil {
+			status, payload, err = s.bangumiRequest(r, http.MethodGet, endpoint, accessToken, nil)
+		}
+	}
+	if errors.Is(err, errBangumiReauthorization) || (err == nil && status == http.StatusUnauthorized) {
 		writeJSONStatus(w, http.StatusUnauthorized, map[string]any{"success": false, "message": "Bangumi 授权已失效，请重新绑定"})
 		return
 	}
-	if status < 200 || status >= 300 {
+	if err != nil || status < 200 || status >= 300 {
 		writeJSONStatus(w, http.StatusBadGateway, map[string]any{"success": false, "message": "暂时无法读取 Bangumi 收藏，请稍后再试"})
 		return
 	}
@@ -106,6 +115,69 @@ func (s *Server) bangumiAccount(w http.ResponseWriter, r *http.Request) {
 		total = int64(offset) + int64(len(items))
 	}
 	writeJSON(w, map[string]any{"success": true, "items": items, "pagination": map[string]any{"limit": limit, "offset": offset, "total": total, "has_more": int64(offset)+int64(len(items)) < total || len(items) >= limit}})
+}
+
+func (s *Server) refreshBangumiAccess(r *http.Request, userID, bangumiID int64, staleAccess string) (string, error) {
+	// Refresh tokens can rotate. Coalesce overlapping requests for the same account.
+	mu := &s.bangumiRefreshMu[uint64(userID)%uint64(len(s.bangumiRefreshMu))]
+	mu.Lock()
+	defer mu.Unlock()
+
+	ctx := r.Context()
+	var accessCipher, refreshCipher string
+	err := s.db.QueryRowContext(ctx, `SELECT access_token_ciphertext,COALESCE(refresh_token_ciphertext,'') FROM bangumi_bindings WHERE vnfmap_user_id=? AND bangumi_user_id=?`, userID, bangumiID).Scan(&accessCipher, &refreshCipher)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", errBangumiReauthorization
+	}
+	if err != nil {
+		return "", err
+	}
+	if accessCipher != staleAccess {
+		return openBangumiToken(s.cfg.BangumiTokenKey, accessCipher)
+	}
+	refresh, err := openBangumiToken(s.cfg.BangumiTokenKey, refreshCipher)
+	if err != nil {
+		return "", errBangumiReauthorization
+	}
+	form := url.Values{
+		"grant_type": {"refresh_token"}, "refresh_token": {refresh},
+		"client_id": {s.cfg.BangumiClientID}, "client_secret": {s.cfg.BangumiClientSecret},
+		"redirect_uri": {s.providerRedirect("bangumi")},
+	}
+	token, err := requestBangumiToken(ctx, s.cfg, form)
+	if err != nil {
+		var providerStatus oauthProviderStatusError
+		if errors.As(err, &providerStatus) && (providerStatus == http.StatusBadRequest || providerStatus == http.StatusUnauthorized) {
+			return "", errBangumiReauthorization
+		}
+		return "", err
+	}
+	accessCipher, err = sealBangumiToken(s.cfg.BangumiTokenKey, token.AccessToken)
+	if err != nil {
+		return "", err
+	}
+	if token.RefreshToken != "" {
+		refreshCipher, err = sealBangumiToken(s.cfg.BangumiTokenKey, token.RefreshToken)
+		if err != nil {
+			return "", err
+		}
+	}
+	var expiresAt any
+	if token.ExpiresIn > 0 {
+		expiresAt = time.Now().Add(time.Duration(token.ExpiresIn) * time.Second).Format("2006-01-02 15:04:05")
+	}
+	result, err := s.db.ExecContext(ctx, `UPDATE bangumi_bindings SET access_token_ciphertext=?, refresh_token_ciphertext=?, token_expires_at=?, updated_at=CURRENT_TIMESTAMP WHERE vnfmap_user_id=? AND bangumi_user_id=? AND access_token_ciphertext=?`, accessCipher, refreshCipher, expiresAt, userID, bangumiID, staleAccess)
+	if err != nil {
+		return "", err
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return "", err
+	}
+	if rows != 1 {
+		return "", errBangumiReauthorization
+	}
+	return token.AccessToken, nil
 }
 
 func (s *Server) bangumiV0Search(w http.ResponseWriter, r *http.Request) {

@@ -1,0 +1,16 @@
+// Read-only layout regression against existing synthetic preview activities.
+const {app,BrowserWindow}=require('electron');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
+const base='http://127.0.0.1:18091',out=path.resolve('.local/contest-acceptance');app.setPath('userData',path.resolve('.local/contest-catalog-layout-browser'));
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+app.whenReady().then(async()=>{
+ const win=new BrowserWindow({show:false,width:1440,height:1100,webPreferences:{sandbox:true,offscreen:true,backgroundThrottling:false}}),js=source=>win.webContents.executeJavaScript(source,true);
+ async function until(source){for(let i=0;i<200;i++){if(await js(source))return;await wait(100)}throw Error('Timed out '+source)}
+ try{
+  const list=(await(await fetch(base+'/api/contests/v1/events')).json()).data;let selected;
+  for(const candidate of list.filter(e=>e.title==='知识库图片验收：萌战'&&e.status==='active')){const event=(await(await fetch(base+'/api/contests/v1/events/'+candidate.id)).json()).data;const stage=event.stages.find(s=>s.id===event.current);if(stage.kind==='nomination'&&stage.deadline>Date.now()/1000+120){selected=event;break}}
+  assert(selected,'no existing open nomination fixture');await win.loadURL(base+'/contests/'+selected.slug+'/');await until("!!document.querySelector('.catalog-browser input')");await js("(()=>{const input=document.querySelector('.catalog-browser input');input.value='白羽';input.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.catalog-browser form').requestSubmit()})()");await until("document.querySelectorAll('.catalog-card').length>2&&!document.querySelector('.catalog-source[aria-busy=true]')");
+  const rows=await js("[...document.querySelectorAll('.catalog-grid')].flatMap(grid=>{const cards=[...grid.querySelectorAll('.catalog-card')];return cards.flatMap((card,i)=>{if(i%2||!cards[i+1])return [];const a=card.querySelector('.catalog-card-actions').getBoundingClientRect(),b=cards[i+1].querySelector('.catalog-card-actions').getBoundingClientRect();return [{top:Math.abs(a.top-b.top),bottom:Math.abs(a.bottom-b.bottom)}]})})");assert(rows.length>0);assert(rows.every(row=>row.top<=1&&row.bottom<=1),JSON.stringify(rows));
+  await js("[...document.querySelectorAll('.catalog-card button')].find(b=>b.textContent.trim()==='查看详情').click()");await until("!!document.querySelector('.catalog-detail[open]')&&!document.querySelector('.catalog-detail').innerText.includes('正在读取详情')");win.setContentSize(390,1000);await wait(300);assert(await js("(()=>{const d=document.querySelector('.catalog-detail');return d.scrollWidth<=d.clientWidth+1&&d.getBoundingClientRect().width<=innerWidth-16})()"),'mobile detail overflow');fs.writeFileSync(path.join(out,'catalog-detail-mobile.png'),(await win.webContents.capturePage()).toPNG());
+  fs.writeFileSync(path.join(out,'catalog-layout-result.json'),JSON.stringify({status:'passed',searchRowComparisons:rows,checks:['search-action-alignment','mobile-detail-overflow']},null,2));console.log('PASS search card action alignment and mobile detail');app.quit();
+ }catch(error){console.error(error);app.exit(1)}
+});

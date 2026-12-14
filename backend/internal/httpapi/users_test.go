@@ -59,7 +59,9 @@ func TestUserActivityReviewerFilteringAndAtomicRevocation(t *testing.T) {
             (2,'reviewer','Reviewer','visitor','active',0),
             (3,'auditor','Auditor','visitor','active',1),
             (4,'external-member','External member','visitor','active',0),
-            (5,'manager','Manager','manager','active',1)`,
+            (5,'manager','Manager','manager','active',1),
+            (6,'member','Member','visitor','active',0),
+            (7,'visitor','Visitor','visitor','active',0)`,
 		`INSERT INTO galonly_reviewers(event_id,user_id,role) VALUES(1,2,'reviewer')`,
 		`INSERT INTO club_memberships(user_id,club_id,country,role,status,joined_at) VALUES(4,9,'china','external','active',CURRENT_TIMESTAMP)`,
 	} {
@@ -79,6 +81,7 @@ func TestUserActivityReviewerFilteringAndAtomicRevocation(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "PHPSESSID", Value: "admin-session"})
 		if body != "" {
 			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Origin", "http://test")
 		}
 		res := httptest.NewRecorder()
 		server.ServeHTTP(res, req)
@@ -97,6 +100,43 @@ func TestUserActivityReviewerFilteringAndAtomicRevocation(t *testing.T) {
 			result[stringValue(item["username"])] = true
 		}
 		return result
+	}
+
+	if _, err := db.Exec("INSERT INTO club_memberships(user_id,club_id,role,status) VALUES (6,10,'member','active'), (6,11,'representative','left'), (7,10,'manager','pending')"); err != nil {
+		t.Fatal(err)
+	}
+	list := request(http.MethodGet, "/api/users.php?action=list&per_page=100", "")
+	var listed struct {
+		Users []struct {
+			ID          int64
+			Role        string
+			DisplayRole string `json:"display_role"`
+			Memberships []struct {
+				ClubID int64 `json:"club_id"`
+				Role   string
+			}
+		}
+	}
+	if err := json.Unmarshal(list.Body.Bytes(), &listed); list.Code != http.StatusOK || err != nil {
+		t.Fatalf("list status=%d decode=%v", list.Code, err)
+	}
+	foundMember, foundVisitor := false, false
+	for _, user := range listed.Users {
+		switch user.ID {
+		case 6:
+			foundMember = true
+			if user.Role != "visitor" || user.DisplayRole != "member" || len(user.Memberships) != 1 || user.Memberships[0].ClubID != 10 || user.Memberships[0].Role != "member" {
+				t.Fatalf("active member response: %+v", user)
+			}
+		case 7:
+			foundVisitor = true
+			if user.Role != "visitor" || user.DisplayRole != "visitor" || user.Memberships == nil || len(user.Memberships) != 0 {
+				t.Fatalf("visitor response: %+v", user)
+			}
+		}
+	}
+	if !foundMember || !foundVisitor {
+		t.Fatal("user list omitted the member or visitor fixture")
 	}
 
 	external := request(http.MethodGet, "/api/users.php?action=list&role=external&per_page=100", "")

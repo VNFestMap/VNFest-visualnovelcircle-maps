@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'fs';
 import { extname, join, relative } from 'path';
 
-export const API_BASE = 'https://162.251.93.178';
+export const API_BASE = 'https://map.vnfest.top';
 
 const REWRITABLE_EXTENSIONS = new Set(['.html', '.js']);
 const URL_LITERAL_PATTERN = /(['"`])((?:\.\.?\/)*)(api|data)\//g;

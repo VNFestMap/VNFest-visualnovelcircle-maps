@@ -88,8 +88,7 @@ $until = $untilRaw ? historicalDateTime($untilRaw) : null;
 $dryRun = historicalOption($argv, 'dry-run') !== null;
 $logOption = historicalOption($argv, 'log');
 $logs = $logOption ? [$logOption] : [
-    '/www/wwwlogs/162.251.93.178.log.20260903-132957.gz',
-    '/www/wwwlogs/162.251.93.178.log',
+    '/www/wwwlogs/map.vnfest.top.log',
 ];
 
 if (!analyticsParseDate((string)$from) || !analyticsParseDate((string)$to) || (string)$from > (string)$to) {

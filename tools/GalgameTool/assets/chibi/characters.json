@@ -1,0 +1,450 @@
+[
+  {
+    "id": "atri",
+    "name": "亚托莉",
+    "work": "ATRI",
+    "image": "./assets/chibi/atri.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/atri-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "sana",
+    "name": "乾纱凪",
+    "work": "纯白交响曲",
+    "image": "./assets/chibi/sana.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/sana-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "nagisa",
+    "name": "古河渚",
+    "work": "CLANNAD",
+    "image": "./assets/chibi/nagisa.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/nagisa-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "tomoyo",
+    "name": "坂上智代",
+    "work": "CLANNAD",
+    "image": "./assets/chibi/tomoyo.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/tomoyo-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "ayu",
+    "name": "月宫亚由",
+    "work": "Kanon",
+    "image": "./assets/chibi/ayu.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/ayu-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "misuzu",
+    "name": "神尾观铃",
+    "work": "AIR",
+    "image": "./assets/chibi/misuzu.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/misuzu-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "kotonoha",
+    "name": "桂言叶",
+    "work": "School Days",
+    "image": "./assets/chibi/kotonoha.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/kotonoha-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "sora",
+    "name": "春日野穹",
+    "work": "缘之空",
+    "image": "./assets/chibi/sora.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/sora-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "shiroha",
+    "name": "鸣濑白羽",
+    "work": "Summer Pockets",
+    "image": "./assets/chibi/shiroha.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/shiroha-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "rin",
+    "name": "远坂凛",
+    "work": "Fate/stay night",
+    "image": "./assets/chibi/rin.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/rin-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "kazusa",
+    "name": "冬马和纱",
+    "work": "白色相簿 2",
+    "image": "./assets/chibi/kazusa.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/kazusa-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "kurisu",
+    "name": "牧濑红莉栖",
+    "work": "Steins;Gate",
+    "image": "./assets/chibi/kurisu.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/kurisu-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "saber",
+    "name": "Saber",
+    "work": "Fate/stay night",
+    "image": "./assets/chibi/saber.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/saber-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "arcueid",
+    "name": "爱尔奎特",
+    "work": "月姬",
+    "image": "./assets/chibi/arcueid.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/arcueid-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "setsuna",
+    "name": "小木曾雪菜",
+    "work": "白色相簿 2",
+    "image": "./assets/chibi/setsuna.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/setsuna-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "rena",
+    "name": "龙宫礼奈",
+    "work": "寒蝉鸣泣之时",
+    "image": "./assets/chibi/rena.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/rena-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "komari",
+    "name": "神北小毬",
+    "work": "Little Busters!",
+    "image": "./assets/chibi/komari.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/komari-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "rin_lb",
+    "name": "枣铃",
+    "work": "Little Busters!",
+    "image": "./assets/chibi/rin_lb.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/rin_lb-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "asuka",
+    "name": "仓科明日香",
+    "work": "苍之彼方的四重奏",
+    "image": "./assets/chibi/asuka.webp?v=20261119-fix2",
+    "thumbnail": "./assets/chibi/asuka-thumb.webp?v=20261119-fix2"
+  },
+  {
+    "id": "yumemi",
+    "name": "星野梦美",
+    "work": "星之梦",
+    "image": "./assets/chibi/yumemi.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/yumemi-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "murasame",
+    "name": "丛雨",
+    "work": "千恋万花",
+    "image": "./assets/chibi/murasame.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/murasame-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "ghost__9_nine",
+    "name": "Ghost",
+    "work": "9-nine-",
+    "image": "./assets/chibi/ghost__9_nine.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/ghost__9_nine-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "izumi_hiyori",
+    "name": "和泉妃爱",
+    "work": "常轨脱离Creative",
+    "image": "./assets/chibi/izumi_hiyori.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/izumi_hiyori-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "kagami_sumika",
+    "name": "鉴纯夏",
+    "work": "Muv-Luv",
+    "image": "./assets/chibi/kagami_sumika.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/kagami_sumika-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "kagari__rewrite",
+    "name": "篝",
+    "work": "Rewrite",
+    "image": "./assets/chibi/kagari__rewrite.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/kagari__rewrite-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "kamakura_shio",
+    "name": "镰仓诗桜",
+    "work": "常轨脱离Creative",
+    "image": "./assets/chibi/kamakura_shio.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/kamakura_shio-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "kamiyama_shiki",
+    "name": "神山识",
+    "work": "Summer Pockets",
+    "image": "./assets/chibi/kamiyama_shiki.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/kamiyama_shiki-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "kanbe_kotori",
+    "name": "神户小鸟",
+    "work": "Rewrite",
+    "image": "./assets/chibi/kanbe_kotori.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/kanbe_kotori-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "katou_umi",
+    "name": "加藤羽未",
+    "work": "Summer Pockets",
+    "image": "./assets/chibi/katou_umi.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/katou_umi-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "kousaka_haruka",
+    "name": "香坂春风",
+    "work": "9-nine-",
+    "image": "./assets/chibi/kousaka_haruka.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/kousaka_haruka-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "kujou_miyako",
+    "name": "九条都",
+    "work": "9-nine-",
+    "image": "./assets/chibi/kujou_miyako.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/kujou_miyako-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "kuonji_alice",
+    "name": "久远寺有珠",
+    "work": "魔法使之夜",
+    "image": "./assets/chibi/kuonji_alice.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/kuonji_alice-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "kushima_kamome",
+    "name": "久岛鸥",
+    "work": "Summer Pockets",
+    "image": "./assets/chibi/kushima_kamome.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/kushima_kamome-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "kyou",
+    "name": "藤林杏",
+    "work": "CLANNAD",
+    "image": "./assets/chibi/kyou.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/kyou-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "makoto",
+    "name": "泽渡真琴",
+    "work": "Kanon",
+    "image": "./assets/chibi/makoto.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/makoto-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "meiya",
+    "name": "御剑冥夜",
+    "work": "Muv-Luv",
+    "image": "./assets/chibi/meiya.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/meiya-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "minakami_yuki",
+    "name": "水上由岐",
+    "work": "美好的每一天",
+    "image": "./assets/chibi/minakami_yuki.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/minakami_yuki-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "misakura_rin",
+    "name": "御樱禀",
+    "work": "樱之诗",
+    "image": "./assets/chibi/misakura_rin.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/misakura_rin-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "nakatsu_shizuru",
+    "name": "中津静流",
+    "work": "Rewrite",
+    "image": "./assets/chibi/nakatsu_shizuru.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/nakatsu_shizuru-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "natsume_ai",
+    "name": "夏目蓝",
+    "work": "樱之刻",
+    "image": "./assets/chibi/natsume_ai.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/natsume_ai-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "niimi_sora",
+    "name": "新海天",
+    "work": "9-nine-",
+    "image": "./assets/chibi/niimi_sora.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/niimi_sora-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "nishiki_asumi",
+    "name": "锦明日海",
+    "work": "常轨脱离Creative",
+    "image": "./assets/chibi/nishiki_asumi.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/nishiki_asumi-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "saya",
+    "name": "沙耶",
+    "work": "沙耶之歌",
+    "image": "./assets/chibi/saya.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/saya-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "sekai",
+    "name": "西园寺世界",
+    "work": "School Days",
+    "image": "./assets/chibi/sekai.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/sekai-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "senri_akane",
+    "name": "千里朱音",
+    "work": "Rewrite",
+    "image": "./assets/chibi/senri_akane.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/senri_akane-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "shinku",
+    "name": "二阶堂真红",
+    "work": "五彩斑斓的世界",
+    "image": "./assets/chibi/shinku.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/shinku-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "sorakado_ao",
+    "name": "空门苍",
+    "work": "Summer Pockets",
+    "image": "./assets/chibi/sorakado_ao.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/sorakado_ao-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "tachibana_kimika",
+    "name": "橘希实香",
+    "work": "美好的每一天",
+    "image": "./assets/chibi/tachibana_kimika.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/tachibana_kimika-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "takashima_zakuro",
+    "name": "高岛石榴",
+    "work": "美好的每一天",
+    "image": "./assets/chibi/takashima_zakuro.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/takashima_zakuro-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "tokiwa_kano",
+    "name": "常磐华乃",
+    "work": "常轨脱离Creative",
+    "image": "./assets/chibi/tokiwa_kano.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/tokiwa_kano-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "tsumugi_wenders",
+    "name": "紬·文德斯",
+    "work": "Summer Pockets",
+    "image": "./assets/chibi/tsumugi_wenders.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/tsumugi_wenders-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "yuuki_noa",
+    "name": "结城希亚",
+    "work": "9-nine-",
+    "image": "./assets/chibi/yuuki_noa.webp?v=20261119-chibi2",
+    "thumbnail": "./assets/chibi/yuuki_noa-thumb.webp?v=20261119-chibi2"
+  },
+  {
+    "id": "shirasaki_tsugumi",
+    "name": "白崎绪美",
+    "work": "大图书馆的牧羊人",
+    "image": "./assets/chibi/shirasaki_tsugumi.webp?v=20261119-new13",
+    "thumbnail": "./assets/chibi/shirasaki_tsugumi-thumb.webp?v=20261119-new13"
+  },
+  {
+    "id": "suzuki_kana",
+    "name": "铃木佳奈",
+    "work": "大图书馆的牧羊人",
+    "image": "./assets/chibi/suzuki_kana.webp?v=20261119-new13",
+    "thumbnail": "./assets/chibi/suzuki_kana-thumb.webp?v=20261119-new13"
+  },
+  {
+    "id": "kodachi_nagi",
+    "name": "小太刀凪",
+    "work": "大图书馆的牧羊人",
+    "image": "./assets/chibi/kodachi_nagi.webp?v=20261119-new13",
+    "thumbnail": "./assets/chibi/kodachi_nagi-thumb.webp?v=20261119-new13"
+  },
+  {
+    "id": "sill_plain",
+    "name": "希露",
+    "work": "兰斯",
+    "image": "./assets/chibi/sill_plain.webp?v=20261119-pose2",
+    "thumbnail": "./assets/chibi/sill_plain-thumb.webp?v=20261119-pose2"
+  },
+  {
+    "id": "reset_kalar",
+    "name": "莉赛特",
+    "work": "兰斯",
+    "image": "./assets/chibi/reset_kalar.webp?v=20261119-pose2",
+    "thumbnail": "./assets/chibi/reset_kalar-thumb.webp?v=20261119-pose2"
+  },
+  {
+    "id": "kentou_kanami",
+    "name": "加奈美",
+    "work": "兰斯",
+    "image": "./assets/chibi/kentou_kanami.webp?v=20261119-pose2",
+    "thumbnail": "./assets/chibi/kentou_kanami-thumb.webp?v=20261119-pose2"
+  },
+  {
+    "id": "sakurakouji_luna",
+    "name": "樱小路露娜",
+    "work": "近月少女的礼仪",
+    "image": "./assets/chibi/sakurakouji_luna.webp?v=20261119-pose2",
+    "thumbnail": "./assets/chibi/sakurakouji_luna-thumb.webp?v=20261119-pose2"
+  },
+  {
+    "id": "ookura_yuusei",
+    "name": "朝日",
+    "work": "近月少女的礼仪",
+    "image": "./assets/chibi/ookura_yuusei.webp?v=20261119-pose2",
+    "thumbnail": "./assets/chibi/ookura_yuusei-thumb.webp?v=20261119-pose2"
+  },
+  {
+    "id": "saionji_kazari",
+    "name": "西园寺风铃",
+    "work": "少女＊领域",
+    "image": "./assets/chibi/saionji_kazari.webp?v=20261119-new13",
+    "thumbnail": "./assets/chibi/saionji_kazari-thumb.webp?v=20261119-new13"
+  },
+  {
+    "id": "oogaki_hinata",
+    "name": "大垣日向",
+    "work": "少女＊领域",
+    "image": "./assets/chibi/oogaki_hinata.webp?v=20261119-pose2",
+    "thumbnail": "./assets/chibi/oogaki_hinata-thumb.webp?v=20261119-pose2"
+  },
+  {
+    "id": "asuka_minato",
+    "name": "飞鸟凑",
+    "work": "少女＊领域",
+    "image": "./assets/chibi/asuka_minato.webp?v=20261119-pose2",
+    "thumbnail": "./assets/chibi/asuka_minato-thumb.webp?v=20261119-pose2"
+  },
+  {
+    "id": "ookura_yuusei_female",
+    "name": "朝日（女性）",
+    "work": "近月少女的礼仪",
+    "image": "./assets/chibi/ookura_yuusei_female.webp?v=20261119-pose2",
+    "thumbnail": "./assets/chibi/ookura_yuusei_female-thumb.webp?v=20261119-pose2"
+  }
+]

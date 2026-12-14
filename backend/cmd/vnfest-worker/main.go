@@ -18,14 +18,13 @@ import (
 var supportedJobs = map[string]string{
 	"recognition":        "recognition credential expiry and outbox",
 	"spy":                "spy timeout progression and reaping",
-	"settle-moe":         "moe contest settlement",
 	"backfill-analytics": "historical analytics backfill",
 	"migrate-images":     "image migration",
 }
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: vnfest-worker <recognition|spy|settle-moe|backfill-analytics|migrate-images> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: vnfest-worker <recognition|spy|backfill-analytics|migrate-images> [flags]")
 		os.Exit(2)
 	}
 	jobName := os.Args[1]
@@ -96,21 +95,6 @@ func main() {
 			os.Exit(1)
 		}
 		logger.Info("spy worker completed", "advanced", report.Advanced, "idempotency_pruned", report.Pruned, "reaped", report.Reaped, "errors", len(report.Errors), "dry_run", report.DryRun)
-		if len(report.Errors) > 0 {
-			os.Exit(1)
-		}
-		return
-	}
-	if jobName == "settle-moe" {
-		report, runErr := jobs.RunMoeSettlement(ctx, db, *dryRun)
-		if runErr != nil {
-			logger.Error("moe settlement failed", "error", runErr, "dry_run", *dryRun)
-			if errors.Is(runErr, jobs.ErrSchemaUnavailable) {
-				os.Exit(78)
-			}
-			os.Exit(1)
-		}
-		logger.Info("moe settlement completed", "checked", report.Checked, "due", report.Due, "settled", len(report.Settled), "reviewing", len(report.Reviewing), "errors", len(report.Errors), "dry_run", report.DryRun)
 		if len(report.Errors) > 0 {
 			os.Exit(1)
 		}

@@ -198,6 +198,17 @@ function Resource({ state, text, children }) {
   return children(state.data);
 }
 
+function commentTime(value) {
+  const raw = String(value || "").trim();
+  const match = raw.match(/^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)(?::\d\d(?:\.\d+)?)?$/);
+  if (match) return match[1] + " " + match[2];
+  if (!raw || !Number.isFinite(Date.parse(raw))) return raw || "—";
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit",
+    day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).format(new Date(raw));
+}
+
 function Media({ src, alt = "", resolveMedia, className, placeholder }) {
   const [failed, setFailed] = useState(false);
   if (!src || failed)
@@ -763,7 +774,7 @@ function ClubDetail({ club: input, viewer, actions, helpers, lang }) {
               {(viewer.member || viewer.manage) && (
                 <details className="cd-management">
                   <summary>{text.manage}</summary>
-                  <div className="club-detail-action-buttons cd-management-buttons">
+                  <div className="club-detail-action-buttons cd-management-buttons" data-button-shape="keep">
                     {viewer.manage && (
                       <>
                         <button className="cd-button" onClick={actions.edit}>
@@ -785,7 +796,7 @@ function ClubDetail({ club: input, viewer, actions, helpers, lang }) {
                     <div className="cd-danger-actions">
                       {viewer.role === "representative" && (
                         <button
-                          className="cd-text-button"
+                          className="cd-button"
                           onClick={actions.transfer}
                         >
                           {text.transfer}
@@ -793,7 +804,7 @@ function ClubDetail({ club: input, viewer, actions, helpers, lang }) {
                       )}
                       {viewer.member && (
                         <button
-                          className="cd-text-button"
+                          className="cd-button cd-button-danger"
                           onClick={actions.leave}
                         >
                           {text.leave}
@@ -916,12 +927,17 @@ function ClubDetail({ club: input, viewer, actions, helpers, lang }) {
                       {comments.map((item) => (
                         <article className="cd-comment" key={item.id}>
                           <div className="cd-comment-avatar">
-                            {String(item.username || "?").slice(0, 1)}
+                            <span aria-hidden="true">{Array.from(item.username || "?")[0]}</span>
+                            {item.avatar_url && (
+                              <img key={item.avatar_url} src={helpers.resolveMedia(item.avatar_url)}
+                                alt="" referrerPolicy="no-referrer"
+                                onError={(event) => { event.currentTarget.hidden = true; }} />
+                            )}
                           </div>
                           <div className="cd-comment-body">
                             <div className="cd-comment-meta">
                               <strong>{item.username}</strong>
-                              <time>{item.created_at}</time>
+                              <time>{commentTime(item.created_at)}</time>
                               {(viewer.manage ||
                                 (viewer.loggedIn &&
                                   Number(item.user_id) ===

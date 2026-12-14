@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://www.map.vnfest.top"><img alt="Website" src="https://img.shields.io/badge/🌐_オンラインアクセス-map.vnfest.top-2ecc71?style=flat-square"></a>
-  <img alt="Version" src="https://img.shields.io/badge/version-2.4.0-2ecc71?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.6.0-2ecc71?style=flat-square">
   <img alt="Go" src="https://img.shields.io/badge/Go-1.26-00ADD8?style=flat-square&logo=go&logoColor=white">
   <img alt="React" src="https://img.shields.io/badge/React-18-61dafb?style=flat-square&logo=react&logoColor=white">
   <img alt="D3.js" src="https://img.shields.io/badge/D3.js-7.9-f9a03c?style=flat-square&logo=d3.js&logoColor=white">
@@ -35,6 +35,10 @@
 > 新規登録なしでゲストモードにて地図とサークル情報を閲覧できます。
 
 ---
+
+## v2.6.0 更新履歴
+
+[バージョン 2.6.0](RELEASE_NOTES_2.6.0.md) では、地図、サークルの詳細と掲示板、Wiki の公開処理、申請審査、アカウント連携を改善しました。大会機能、意見書、年間ベスト作品の選出ツールも追加しました。
 
 ## v2.4.0 更新履歴
 

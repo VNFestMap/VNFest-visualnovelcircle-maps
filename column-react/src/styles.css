@@ -99,6 +99,8 @@ button { cursor: pointer; background: none; border: none; padding: 0; }
 .pt-nav-item {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
+  text-align: left;
   gap: 16px;
   padding: 11px 18px;
   border-radius: 999px;
@@ -1200,12 +1202,13 @@ button.pt-profile-stat:hover b { color: var(--pt-accent); }
 .pt-side-user-main {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 10px;
   flex: 1;
   min-width: 0;
   text-align: left;
 }
-.pt-side-user-text { display: flex; flex-direction: column; min-width: 0; }
+.pt-side-user-text { display: flex; flex-direction: column; align-items: stretch; min-width: 0; text-align: left; }
 .pt-side-user-text .pt-name,
 .pt-side-user-text .pt-handle {
   overflow: hidden;
@@ -1329,7 +1332,7 @@ button.pt-profile-stat:hover b { color: var(--pt-accent); }
 
 /* ------------------------------------------------ 导航未读红点 */
 
-.pt-nav-icon-wrap { position: relative; display: inline-flex; }
+.pt-nav-icon-wrap { position: relative; display: inline-flex; width: 22px; flex: 0 0 22px; }
 .pt-nav-badge {
   position: absolute;
   top: -7px;
@@ -1721,3 +1724,5 @@ button.pt-profile-stat:hover b { color: var(--pt-accent); }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+.pt-contest-types{margin-bottom:18px}.pt-contest-state{display:flex;align-items:center;gap:12px;min-height:48px;padding:14px 0;color:var(--vn-text-muted);font-size:13px}.pt-contest-state button,.pt-contest-refresh{border:1px solid var(--vn-border);border-radius:8px;padding:7px 12px;background:var(--vn-surface);color:var(--vn-text);font:inherit;cursor:pointer}.pt-contest-refresh:disabled{opacity:.5}.pt-contest-section .pt-activity-card{transition:background-color 160ms,border-color 160ms}

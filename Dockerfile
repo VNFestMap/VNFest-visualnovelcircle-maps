@@ -23,7 +23,7 @@ ENV TZ=Asia/Shanghai \
     APP_ADDR=:8080
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl tzdata \
+    && apt-get install -y --no-install-recommends ca-certificates curl tzdata nodejs \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /app/data /app/uploads /app/wiki/uploads
 
@@ -45,6 +45,9 @@ RUN mkdir -p /tmp/vnfest-static \
     && cp /tmp/vnfest-static/events.php /app/admin/events.php \
     && rm -rf /tmp/vnfest-static \
     && chown -R 65532:65532 /app /usr/local/bin/vnfest-*
+
+# The Go Wiki publisher calls the Node renderer at save time.
+COPY --chown=65532:65532 scripts/render-wiki-page.mjs scripts/generate-wiki-pages.mjs /app/scripts/
 
 USER 65532:65532
 EXPOSE 8080

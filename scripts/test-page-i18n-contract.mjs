@@ -5,13 +5,12 @@ import path from 'node:path';
 const root = process.cwd();
 const pages = [
   'index.html', 'login.html', 'user.html', 'user-v2.html', 'club_square.html', 'club_share.html',
-  'feedback.html', 'submit.html', 'submit_event.html', 'submit_publication.html', 'vote.html', 'star_map.html',
+  'feedback.html', 'submit.html', 'submit_event.html', 'submit_publication.html', 'star_map.html',
   'Forum/forum-create.html', 'Forum/forum-plaza.html', 'Forum/forum-post.html',
   'Galgame_events/Beijing_Galonly_staff_guidelines.html', 'Galgame_events/Beijing_Galonly_staff_submit.html',
   'Galgame_events/galgameonly_list.html', 'Galgame_events/galo_poster.html',
   'Galgame_events/galonly_staff_guidelines.html', 'Galgame_events/galonly_staff_submit.html',
   'Galgame_events/Shanghai_Galonly_staff.html', 'Galgame_events/Shanghai_Galonly_submit.html',
-  'moe/bracket.html', 'moe/contest.html', 'moe/index.html', 'twelve/contest.html', 'twelve/index.html', 'twelve/vote.html',
   'club-operation-portrait/index.html', 'Game/galgame_club_sim/index.html', 'Game/spy/index.html',
   'Game/galgame_club_sim/card-creator/index.html', 'JUYOU/HAIGUITANG.html',
   'wiki/index.html', 'wiki/guide/index.html', 'wiki/library/wiki-writing-guide.html',

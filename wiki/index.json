@@ -141,7 +141,7 @@
     "club_name": "浙江师范大学樱缘星华视觉小说同好会",
     "region": "浙江",
     "summary": "浙江师范大学樱缘星华视觉小说同好会是登记在 Galgame 同好会地图中的高校同好会之一。同好会成立于2023年6月25日。截至2026年5月15日，同好会群聊中有338位成员，其中约70%的同好会成员是浙江师范大学本校的Galgame爱好者。",
-    "updated_at": "2026-05-15",
+    "updated_at": "2026-08-22",
     "completeness_score": 100,
     "missing_fields": [],
     "i18n": {
@@ -363,5 +363,69 @@
         "url": "./pages/japan-1-ja.html"
       }
     }
+  },
+  "china-55": {
+    "title": "河北农业大学_河农大galgame同好会",
+    "url": "./pages/china-55.html",
+    "country": "china",
+    "country_label": "中国",
+    "school": "河北农业大学",
+    "club_name": "河北农业大学_河农大galgame同好会",
+    "region": "河北",
+    "summary": "河北农业大学_河农大galgame同好会 是登记在 Galgame 同好会地图中的高校同好会之一喵，正在蓬勃发展中。",
+    "updated_at": "2026-07-28",
+    "completeness_score": 68,
+    "missing_fields": [
+      "增加章节",
+      "添加图片"
+    ]
+  },
+  "china-99": {
+    "title": "南京师范大学_南京师范大学_NNUgal计划～再开～",
+    "url": "./pages/china-99.html",
+    "country": "china",
+    "country_label": "中国",
+    "school": "南京师范大学",
+    "club_name": "南京师范大学_NNUgal计划～再开～",
+    "region": "江苏",
+    "summary": "南京师范大学_南京师范大学_NNUgal计划～再开～是登记在 Galgame 同好会地图中的高校同好会之一。",
+    "updated_at": "2026-08-16",
+    "completeness_score": 68,
+    "missing_fields": [
+      "增加章节",
+      "添加图片"
+    ]
+  },
+  "china-293": {
+    "title": "广西民族大学丨视觉小说同好会",
+    "url": "./pages/china-293.html",
+    "country": "china",
+    "country_label": "中国",
+    "school": "广西民族大学",
+    "club_name": "广西民族大学丨视觉小说同好会",
+    "region": "广西",
+    "summary": "广西民族大学丨视觉小说同好会 是登记在 Galgame 同好会地图中的高校同好会之一。",
+    "updated_at": "2026-08-15",
+    "completeness_score": 68,
+    "missing_fields": [
+      "增加章节",
+      "添加图片"
+    ]
+  },
+  "china-311": {
+    "title": "山东建筑大学（沙建）gal同好会",
+    "url": "./pages/china-311.html",
+    "country": "china",
+    "country_label": "中国",
+    "school": "山东建筑大学",
+    "club_name": "山东建筑大学（沙建）gal同好会",
+    "region": "山东",
+    "summary": "山东建筑大学（沙建）gal同好会 是登记在 Galgame 同好会地图中的高校同好会之一。",
+    "updated_at": "2026-09-17",
+    "completeness_score": 68,
+    "missing_fields": [
+      "增加章节",
+      "补充参考资料"
+    ]
   }
 }

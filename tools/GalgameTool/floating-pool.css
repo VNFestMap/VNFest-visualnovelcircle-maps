@@ -1,0 +1,111 @@
+.tool-floating-pool {
+  position: fixed;
+  z-index: 44;
+  top: var(--pill-top, calc(var(--tool-topbar-height, 58px) + 12px));
+  left: var(--pill-left, auto);
+  right: 12px;
+  bottom: auto;
+  width: var(--pill-width, auto);
+  height: var(--pill-height, auto);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: none;
+  overflow: hidden;
+  border: 1px solid var(--vn-border);
+  border-radius: 999px;
+  color: var(--vn-text-strong);
+  background: var(--vn-surface);
+  box-shadow: 0 8px 24px rgba(0,0,0,.2);
+}
+
+.tool-floating-pool.is-open {
+  top: var(--float-top);
+  left: var(--float-left);
+  right: auto;
+  width: var(--float-width);
+  height: var(--float-height);
+  border-radius: 16px;
+}
+
+.tool-floating-pool .tool-float-header {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+  min-width: 0;
+  margin: 0;
+}
+
+.tool-floating-pool .tool-float-toggle {
+  width: 100%;
+  min-height: 44px;
+  border-radius: inherit;
+}
+
+.tool-floating-pool:not(.is-open) .tool-float-header { border-radius: inherit; }
+.tool-floating-pool .tool-float-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.tool-float-body[hidden] { display: none; }
+
+.tool-float-handle {
+  display: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--vn-text-muted);
+  touch-action: none;
+}
+.tool-float-handle:focus-visible { outline: 2px solid var(--vn-primary); outline-offset: -2px; }
+
+@media (min-width: 901px) {
+  .tool-floating-pool:not(.is-open) .tool-float-toggle { cursor: grab; }
+  .tool-floating-pool.is-pill-dragging .tool-float-header,
+  .tool-floating-pool.is-pill-dragging .tool-float-toggle { cursor: grabbing; }
+  .tool-floating-pool.is-open .tool-float-handle { display: block; }
+  .tool-float-move {
+    flex: 0 0 36px;
+    min-height: 44px;
+    cursor: grab;
+  }
+  .tool-float-move::before {
+    content: '⠿';
+    font-size: 19px;
+  }
+  .tool-float-move:active { cursor: grabbing; }
+  .tool-float-left, .tool-float-right {
+    position: absolute;
+    bottom: 0;
+    width: 22px;
+    height: 22px;
+  }
+  .tool-float-left { left: 0; cursor: nesw-resize; }
+  .tool-float-right { right: 0; cursor: nwse-resize; }
+  .tool-float-left::before, .tool-float-right::before {
+    content: '';
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    bottom: 5px;
+    border-bottom: 1px solid currentColor;
+  }
+  .tool-float-left::before { left: 5px; border-left: 1px solid currentColor; }
+  .tool-float-right::before { right: 5px; border-right: 1px solid currentColor; }
+  .tool-floating-pool.is-open .tool-float-body { margin-bottom: 14px; }
+}
+
+@media (max-width: 900px) {
+  .tool-floating-pool {
+    inset: auto 10px calc(8px + env(safe-area-inset-bottom)) auto;
+  }
+  .tool-floating-pool.is-open {
+    inset: auto 0 0;
+    width: auto;
+    height: min(42dvh, calc(100dvh - var(--tool-topbar-height, 58px) - 60px));
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: 16px 16px 0 0;
+  }
+}

@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -28,46 +30,20 @@ func (s *Server) clubListWrite(w http.ResponseWriter, r *http.Request, fileName,
 			writeJSONStatus(w, http.StatusForbidden, map[string]any{"success": false, "message": "无权添加同好会"})
 			return
 		}
-		if stringValue(input["name"]) == "" || stringValue(input["info"]) == "" {
-			writeJSON(w, map[string]any{"success": false, "message": "缺少必填字段"})
+		clubCountry := country
+		if country == "china" && stringValue(input["country"]) == "overseas" {
+			clubCountry = "overseas"
+		}
+		if message := validateClubCreation(input, clubCountry); message != "" {
+			writeJSON(w, map[string]any{"success": false, "message": message})
 			return
 		}
-		provinces := normalizeClubProvinces(input)
-		if country == "china" && len(provinces) == 0 {
-			writeJSON(w, map[string]any{"success": false, "message": "请选择至少一个省份"})
-			return
-		}
-		if country == "japan" && strings.TrimSpace(firstNonEmpty(stringValue(input["prefecture"]), stringValue(input["province"]))) == "" {
-			writeJSON(w, map[string]any{"success": false, "message": "请填写都道府县"})
-			return
-		}
-		document, rows := s.readClubDocument(r, fileName)
-		id := maxClubID(rows) + 1
-		name := strings.TrimSpace(stringValue(input["name"]))
-		info := stringValue(input["info"])
-		item := map[string]any{
-			"id": id, "name": name, "display_name": name, "info": info,
-			"school": stringValue(input["school"]), "type": firstNonEmpty(stringValue(input["type"]), "school"),
-			"verified": 1, "raw_text": name + " " + info,
-			"created_at": time.Now().Format("2006-01-02 15:04:05"), "project": "galgame",
-			"remark": stringValue(input["remark"]), "logo_url": stringValue(input["logo_url"]),
-			"external_links": stringValue(input["external_links"]), "country": country,
-			"protected": boolValue(input["protected"]),
-		}
-		if country == "japan" {
-			prefecture := normalizeJapanPrefecture(stringValue(firstNonEmptyValue(input["prefecture"], input["province"])))
-			item["prefecture"], item["province"] = prefecture, prefecture
-		} else {
-			item["province"], item["provinces"] = provinces[0], provinces
-			item["city"] = stringValue(input["city"])
-		}
-		rows = append(rows, item)
-		document["data"], document["success"], document["total"] = rows, true, len(rows)
-		if err := s.files.WriteJSONAtomic(r.Context(), fileName, document); err != nil {
+		item, err := s.createClub(r, input, fileName, clubCountry, "")
+		if err != nil {
 			writeJSONStatus(w, http.StatusInternalServerError, map[string]any{"success": false, "message": "保存失败，请检查文件权限"})
 			return
 		}
-		writeJSON(w, map[string]any{"success": true, "message": "添加成功", "id": id, "data": item})
+		writeJSON(w, map[string]any{"success": true, "message": "添加成功", "id": item["id"], "data": item})
 		return
 	}
 
@@ -191,6 +167,70 @@ func (s *Server) canManageClubInCountry(ctx context.Context, current *user, club
 		return true
 	}
 	return current != nil && s.canManageMembership(ctx, current.ID, clubID, country)
+}
+
+func validateClubCreation(input map[string]any, country string) string {
+	if stringValue(input["name"]) == "" || stringValue(input["info"]) == "" {
+		return "缺少同好会名称或联系方式"
+	}
+	if country != "japan" && len(normalizeClubProvinces(input)) == 0 {
+		return "请选择至少一个省份"
+	}
+	if country == "japan" && firstNonEmpty(stringValue(input["prefecture"]), stringValue(input["province"])) == "" {
+		return "请填写都道府县"
+	}
+	return ""
+}
+
+func (s *Server) createClub(r *http.Request, input map[string]any, fileName, country, approvalRef string) (map[string]any, error) {
+	document := map[string]any{"data": []any{}}
+	if err := s.files.ReadJSON(r.Context(), fileName, &document); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	if document == nil {
+		return nil, errors.New("invalid club catalog")
+	}
+	rows := mapSlice(document["data"])
+	if approvalRef != "" {
+		for _, item := range rows {
+			if stringValue(item["approval_ref"]) == approvalRef {
+				return item, nil
+			}
+		}
+	}
+	provinces := normalizeClubProvinces(input)
+	id := maxClubID(rows) + 1
+	name := strings.TrimSpace(stringValue(input["name"]))
+	info := stringValue(input["info"])
+	createdAt := stringValue(input["created_at"])
+	if createdAt == "" && approvalRef == "" {
+		createdAt = time.Now().Format("2006-01-02 15:04:05")
+	}
+	item := map[string]any{
+		"id": id, "name": name, "display_name": name, "info": info,
+		"school": stringValue(input["school"]), "type": firstNonEmpty(stringValue(input["type"]), "school"),
+		"verified": 1, "raw_text": name + " " + info,
+		"created_at": createdAt, "project": "galgame",
+		"remark": stringValue(input["remark"]), "logo_url": stringValue(input["logo_url"]),
+		"external_links": stringValue(input["external_links"]), "country": country,
+		"protected": boolValue(input["protected"]),
+	}
+	if country == "japan" {
+		prefecture := normalizeJapanPrefecture(stringValue(firstNonEmptyValue(input["prefecture"], input["province"])))
+		item["prefecture"], item["province"] = prefecture, prefecture
+	} else {
+		item["province"], item["provinces"] = provinces[0], provinces
+		item["city"] = stringValue(input["city"])
+	}
+	if approvalRef != "" {
+		item["approval_ref"] = approvalRef
+	}
+	rows = append(rows, item)
+	document["data"], document["success"], document["total"] = rows, true, len(rows)
+	if err := s.files.WriteJSONAtomic(r.Context(), fileName, document); err != nil {
+		return nil, err
+	}
+	return item, nil
 }
 
 func (s *Server) readClubDocument(r *http.Request, fileName string) (map[string]any, []map[string]any) {

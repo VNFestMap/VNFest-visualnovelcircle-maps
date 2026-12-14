@@ -1,0 +1,10 @@
+---
+import App from './App.svelte';
+import './styles/app.css';
+import './styles/refinement.css';
+import './styles/catalog.css';
+import './styles/twelve.css';
+import './styles/integrated.css';
+const {mode='public',kind=''}=Astro.props;
+---
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="color-scheme" content="light dark"/><title>赛事活动 · VNFest</title><script is:inline>if(window.parent!==window&&location.pathname.startsWith('/admin/contests/')){const root=document.documentElement;root.dataset.contestEmbedded='true';root.dataset.theme=new URLSearchParams(location.search).get('theme')==='dark'?'dark':'light';root.style.colorScheme=root.dataset.theme}</script><link rel="stylesheet" href="/css/theme-tokens.css"/><script is:inline src="/js/vnfest-logo.js"></script></head><body><App client:only="svelte" mode={mode} kind={kind}/><noscript>请启用 JavaScript 以使用赛事活动。</noscript></body></html>

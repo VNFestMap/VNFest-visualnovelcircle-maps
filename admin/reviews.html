@@ -103,6 +103,9 @@
   --topbar-h: 56px;
   --transition-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
   --transition-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* bento 光效颜色，跟随种子色（JS 在启动时按实际计算值覆盖） */
+  --mb-glow-rgb: 139, 124, 255;
 }
 
 /* ================================================================
@@ -564,6 +567,98 @@ input, select, textarea { font-family: inherit; font-size: 13px; }
 .review-card.approved::before { background: var(--color-success); }
 .review-card.rejected { border-left: 3px solid var(--color-danger); }
 .review-card.rejected::before { background: var(--color-danger); }
+
+/* ================================================================
+   REVIEW CARDS — bento 交互层（聚光 / 边缘辉光 / 点击波纹 / 微倾）
+   纯 CSS 变量驱动，JS 只写 --mb-* 变量，不逐帧改样式属性
+   ================================================================ */
+.review-card {
+  --mb-x: -999px; --mb-y: -999px;     /* 光标在卡片内的坐标 */
+  --mb-near: 0;                        /* 光标接近网格的程度 0..1 */
+  --mb-hot: 0;                         /* 光标在本卡内 0..1 */
+  --mb-wx: -999px; --mb-wy: -999px;    /* 点击波纹圆心 */
+  --mb-wr: 0px;                        /* 波纹半径 */
+  --mb-wa: 0;                          /* 波纹透明度 */
+  --mb-rx: 0deg; --mb-ry: 0deg;        /* 微倾 */
+  --mb-tx: 0px; --mb-ty: 0px;          /* 磁吸位移 */
+  --mb-press: 1;
+  --mb-glow-rgb: 139, 124, 255;
+  --mb-glow-alpha: .85;
+  --mb-spot-alpha: .07;
+  --mb-spot-size: 300px;
+  --mb-border-size: 225px;
+  transform: perspective(900px)
+             translate3d(var(--mb-tx), var(--mb-ty), 0)
+             rotateX(var(--mb-rx)) rotateY(var(--mb-ry))
+             scale(var(--mb-press));
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: transform .35s var(--transition-smooth),
+              border-color .3s, background .3s ease, box-shadow .4s;
+  isolation: isolate;
+}
+/* 关闭旧的 hover 上浮，改由引擎驱动，避免两套动画打架 */
+.review-list--bento .review-card:hover { transform: none; background: var(--color-surface); }
+.review-list--bento .review-card.is-hot { border-color: var(--color-border-strong); }
+.review-card.is-pressed { --mb-press: .985; }
+/* 按下时的轻微内陷：波纹之外的第二重触感，静态截图也能看出来 */
+.review-card.is-pressed { transform: perspective(900px)
+             translate3d(var(--mb-tx), var(--mb-ty), 0)
+             rotateX(var(--mb-rx)) rotateY(var(--mb-ry))
+             scale(.985); transition: transform .12s ease; }
+/* 审批完成时就地强调：卡片短暂描一圈对色的边 */
+.review-card.just-approved { border-color: var(--color-success) !important; box-shadow: 0 0 0 1px var(--color-success), 0 12px 32px oklch(72% 0.08 155 / .18); }
+.review-card.just-rejected { border-color: var(--color-danger) !important; box-shadow: 0 0 0 1px var(--color-danger), 0 12px 32px oklch(70% 0.10 25 / .18); }
+
+/* 聚光：跟随光标的一片柔光 */
+.mb-light {
+  position: absolute; inset: 0; z-index: 0;
+  border-radius: inherit; pointer-events: none;
+  background: radial-gradient(
+    var(--mb-spot-size) circle at var(--mb-x) var(--mb-y),
+    rgba(var(--mb-glow-rgb), calc(var(--mb-spot-alpha) * var(--mb-hot))) 0%,
+    rgba(var(--mb-glow-rgb), calc(var(--mb-spot-alpha) * var(--mb-hot) * .6)) 38%,
+    rgba(var(--mb-glow-rgb), calc(var(--mb-spot-alpha) * var(--mb-hot) * .18)) 70%,
+    rgba(var(--mb-glow-rgb), 0) 100%
+  );
+  opacity: 0;
+  transition: opacity .3s ease;
+}
+.review-card.is-near .mb-light { opacity: 1; }
+
+/* 边缘辉光：贴着卡片描边的一圈光，随光标移动 */
+.mb-border {
+  position: absolute; inset: 0; z-index: 4;
+  box-sizing: border-box; padding: 1px;
+  border-radius: inherit; pointer-events: none;
+  background:
+    radial-gradient(
+      var(--mb-border-size) circle at var(--mb-x) var(--mb-y),
+      rgba(var(--mb-glow-rgb), calc(var(--mb-glow-alpha) * var(--mb-near))) 0%,
+      rgba(var(--mb-glow-rgb), calc(var(--mb-glow-alpha) * var(--mb-near) * .62)) 30%,
+      rgba(var(--mb-glow-rgb), calc(var(--mb-glow-alpha) * var(--mb-near) * .2)) 58%,
+      rgba(var(--mb-glow-rgb), 0) 82%
+    ),
+    radial-gradient(
+      circle at var(--mb-wx) var(--mb-wy),
+      rgba(var(--mb-glow-rgb), 0) calc(var(--mb-wr) - 110px),
+      rgba(var(--mb-glow-rgb), calc(var(--mb-glow-alpha) * var(--mb-wa) * .32)) calc(var(--mb-wr) - 52px),
+      rgba(var(--mb-glow-rgb), calc(var(--mb-glow-alpha) * var(--mb-wa) * .94)) calc(var(--mb-wr) - 10px),
+      rgba(var(--mb-glow-rgb), 0) var(--mb-wr)
+    );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* 卡片内容压在光效之上 */
+.review-list--bento .review-card-header,
+.review-list--bento .review-card-body,
+.review-list--bento .review-card-actions { position: relative; z-index: 2; }
+
+@media (prefers-reduced-motion: reduce) {
+  .review-card { transform: none !important; transition: none; }
+  .mb-light, .mb-border { display: none; }
+}
 
 /* 审批原地反馈闪烁 */
 @keyframes flashSuccess {
@@ -1064,6 +1159,8 @@ button.insights-kpi { font: inherit; cursor: pointer; }
 </style>
 <link rel="stylesheet" href="./reviews-workspace.css?v=20260930-motion1">
   <link rel="stylesheet" href="../css/button-shapes.css?v=20261002-pill-v1">
+<link rel="stylesheet" href="../css/opinion-admin-integrated.css?v=20261031-dark2">
+<script defer src="../js/opinion-letters-integrated.js?v=20261031"></script>
 </head>
 <body>
 <div class="app-layout">
@@ -1087,6 +1184,7 @@ button.insights-kpi { font: inherit; cursor: pointer; }
       </button>
 
       <div class="nav-section-label">内容管理</div>
+      <button class="nav-item" data-module="opinion-letters" id="opinionLettersNav" onclick="switchModule('opinion-letters')" style="display:none;"><span class="nav-icon">✉</span> 社群意见信箱</button>
       <button class="nav-item" data-module="review" onclick="switchModule('review')">
         <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="1" width="12" height="14" rx="1.5"/><path d="M5 5h6M5 8h6M5 11h4"/></svg></span> 审核中心
         <span class="nav-badge" id="navPendingBadge" style="display:none;">0</span>
@@ -1321,6 +1419,8 @@ button.insights-kpi { font: inherit; cursor: pointer; }
         </div>
       </section>
 
+<section class="module-panel" id="module-opinion-letters" data-component="Opinion Letters"><div class="opinion-admin"><p class="privacy-notice">仅超级管理员可访问。导出文件含信件正文及内部备注，请妥善保管。</p><form id="opinion-filters" class="admin-filters"><div><label for="opinion-filterCategory">分类</label><select name="category" id="opinion-filterCategory"><option value="">全部分类</option><option value="communication">交流与联络</option><option value="cooperation">活动与合作</option><option value="rules">规则与公开</option><option value="future">未来发展</option><option value="other">其他事项</option></select></div><div><label for="opinion-filterStatus">处理状态</label><select name="status" id="opinion-filterStatus"><option value="">全部状态</option><option value="pending">待整理</option><option value="following">跟进中</option><option value="resolved">已处理</option><option value="deferred">暂缓处理</option></select></div><div><label for="opinion-filterIdentity">署名方式</label><select name="identity_mode" id="opinion-filterIdentity"><option value="">全部方式</option><option value="anonymous">匿名</option><option value="signed">账号署名</option></select></div><div><label for="opinion-search">标题／正文</label><input name="q" id="opinion-search" maxlength="120" placeholder="搜索信件"></div><button type="submit" class="button">筛选</button><button type="button" id="opinion-export" class="secondary">导出筛选结果</button></form>
+<p id="opinion-adminMessage" class="form-message" role="status" aria-live="polite">正在加载…</p><div id="opinion-letterList" class="letter-list"></div><div class="pagination"><button id="opinion-previous" class="secondary" type="button">上一页</button><span id="opinion-pageInfo"></span><button id="opinion-next" class="secondary" type="button">下一页</button></div></div></section>
       <!-- ====== MODULE: REVIEW CENTER ====== -->
       <section class="module-panel" id="module-review" data-component="Review Center" data-od-id="review-center">
         <div class="kpi-grid" id="reviewKpi">
@@ -1339,8 +1439,8 @@ button.insights-kpi { font: inherit; cursor: pointer; }
             <button class="chip" data-tab="feedback" onclick="switchReviewTab('feedback')">反馈建议</button>
           </div>
           <div class="chip-group" id="filterChips">
-            <button class="chip active" data-filter="all" onclick="switchFilter('all')">全部</button>
-            <button class="chip" data-filter="pending" onclick="switchFilter('pending')">待审核</button>
+            <button class="chip" data-filter="all" onclick="switchFilter('all')">全部</button>
+            <button class="chip active" data-filter="pending" onclick="switchFilter('pending')">待审核</button>
             <button class="chip" data-filter="approved" onclick="switchFilter('approved')">已通过</button>
             <button class="chip" data-filter="rejected" onclick="switchFilter('rejected')">已拒绝</button>
           </div>
@@ -1653,7 +1753,7 @@ let currentUser = null;
 let isSuperAdmin = false;
 let currentModule = 'dashboard';
 let currentReviewTab = 'club';
-let currentFilter = 'all';
+let currentFilter = 'pending';
 let editingAnnounceId = null;
 let analyticsData = null;
 let analyticsLoadToken = 0;
@@ -1667,7 +1767,6 @@ let insightIssuesLoadToken = 0;
 
 // Review data
 let clubSubmissions = [];
-const MEMBERSHIP_GRANT_API = '../api/membership.php?action=grant_from_submission';
 let eventSubmissions = [];
 let publicationSubmissions = [];
 let membershipPending = [];
@@ -1786,7 +1885,7 @@ async function checkAuth() {
     currentUser = data.user;
     isSuperAdmin = data.user.role === 'super_admin';
     // 用户管理 / 操作日志 / 摊位审核成员 / 访问统计 / 运营洞察仅超级管理员可用（与后端 API 权限对齐）
-    document.querySelectorAll('.nav-item[data-module="users"], .nav-item[data-module="logs"], .nav-item[data-module="galonly-reviewers"], .nav-item[data-module="analytics"], .nav-item[data-module="insights"]').forEach(function(n) {
+    document.querySelectorAll('.nav-item[data-module="users"], .nav-item[data-module="logs"], .nav-item[data-module="galonly-reviewers"], .nav-item[data-module="analytics"], .nav-item[data-module="insights"], .nav-item[data-module="opinion-letters"]').forEach(function(n) {
       n.style.display = isSuperAdmin ? '' : 'none';
     });
     if (isSuperAdmin) { analyticsInitializeRange(); insightsInitializeRange(); }
@@ -1810,6 +1909,7 @@ const MODULE_META = {
   analytics:     { breadcrumb: '数据看板', title: '访问与统计' },
   insights:      { breadcrumb: '数据看板', title: '运营洞察' },
   review:        { breadcrumb: '内容管理', title: '审核中心' },
+  'opinion-letters': { breadcrumb: '内容管理', title: '社群意见信箱' },
   'galonly-reviewers': { breadcrumb: '内容管理', title: '摊位审核成员' },
   users:         { breadcrumb: '内容管理', title: '用户管理' },
   clubs:         { breadcrumb: '内容管理', title: '同好会总览' },
@@ -1819,7 +1919,7 @@ const MODULE_META = {
 };
 
 function switchModule(mod, options = {}) {
-  if ((mod === 'analytics' || mod === 'insights') && !isSuperAdmin) {
+  if ((mod === 'analytics' || mod === 'insights' || mod === 'opinion-letters') && !isSuperAdmin) {
     showToast(mod === 'insights' ? '运营洞察仅限超级管理员' : '访问统计仅限超级管理员', 'error');
     return;
   }
@@ -1850,6 +1950,7 @@ function switchModule(mod, options = {}) {
 async function loadModuleData(mod) {
   if (mod === 'dashboard') await loadDashboard();
   else if (mod === 'review') await loadReviewData();
+  else if (mod === 'opinion-letters') await window.loadOpinionLetters();
   else if (mod === 'galonly-reviewers') await loadGalonlyReviewers();
   else if (mod === 'clubs') await loadClubsOverview();
   else if (mod === 'users') await loadUsers();
@@ -2434,13 +2535,13 @@ function insightsNavigate(url) {
 async function applyAdminDeepLink() {
   const params = new URLSearchParams(location.search);
   const requested = params.get('module') || '';
-  const allowed = ['dashboard', 'analytics', 'insights', 'review', 'clubs', 'users', 'announcements', 'logs', 'export'];
+  const allowed = ['dashboard', 'analytics', 'insights', 'review', 'opinion-letters', 'clubs', 'users', 'announcements', 'logs', 'export'];
   const module = allowed.includes(requested) ? requested : '';
   if (!module) {
     if (currentModule !== 'dashboard') await switchModule('dashboard', { updateUrl: false });
     return;
   }
-  if ((module === 'analytics' || module === 'insights' || module === 'users' || module === 'logs') && !isSuperAdmin) {
+  if ((module === 'analytics' || module === 'insights' || module === 'users' || module === 'logs' || module === 'opinion-letters') && !isSuperAdmin) {
     showToast('该管理模块仅限超级管理员', 'error');
     if (window.history?.replaceState) {
       const fallbackUrl = new URL(window.location.href);
@@ -2455,7 +2556,7 @@ async function applyAdminDeepLink() {
     const tabs = ['club', 'event', 'publication', 'membership', 'feedback'];
     const filters = ['all', 'pending', 'approved', 'rejected'];
     if (tabs.includes(params.get('tab'))) currentReviewTab = params.get('tab');
-    if (filters.includes(params.get('status'))) currentFilter = params.get('status');
+    currentFilter = filters.includes(params.get('status')) ? params.get('status') : currentReviewTab === 'club' ? 'pending' : 'all';
   }
   if (currentModule !== module) await switchModule(module, { updateUrl: false });
   else if (module === 'dashboard') await loadDashboard();
@@ -2780,91 +2881,63 @@ async function loadClubSubmissions() {
     if (!Array.isArray(clubSubmissions)) clubSubmissions = [];
   } catch { clubSubmissions = []; }
 }
-async function saveClubSubmissions() {
-  try {
-    await fetch('../api/submit.php?action=save', {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(clubSubmissions)
-    });
-  } catch { showToast('保存失败', 'error'); }
-}
 function applicantRoleText(role) {
   const map = { external: '其他', member: '成员', manager: '管理员', representative: '负责人' };
   return map[role] || map[(role === 'other' ? 'external' : '')] || role || '未填写';
 }
 
-async function approveClub(id) {
-  const idx = clubSubmissions.findIndex(s => s.id === id);
-  if (idx === -1) return;
-  const sub = clubSubmissions[idx];
-  const clubData = {
-    name: sub.name, school: sub.school || sub.name, info: sub.info,
-    type: sub.type || 'school', created_at: sub.created_at || '', remark: sub.remark || '',
-    verified: 1, country: sub.country
-  };
-  if (sub.country === 'japan') { clubData.prefecture = sub.prefecture; clubData.province = sub.prefecture; }
-  else { clubData.province = sub.province; }
-  const apiUrl = sub.country === 'japan' ? '../api/clubs_japan.php' : '../api/clubs.php';
+const clubReviewsInProgress = new Set();
+
+async function reviewClub(id, operation) {
+  const row = clubSubmissions.find(submission => Number(submission.id) === id);
+  if (!row || clubReviewsInProgress.has(id)) return;
+
+  clubReviewsInProgress.add(id);
   try {
-    const r = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(clubData) });
-    const data = await r.json();
-    if (data.success) {
-      const newClubId = data.id ?? data.data?.id;
-      let grantWarning = '';
-
-      // 新提交已记录 user_id + applicant_role，审批通过后自动绑定身份
-      if (newClubId && sub.user_id && sub.applicant_role) {
-        try {
-          const grantResp = await fetch(MEMBERSHIP_GRANT_API, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              user_id: sub.user_id,
-              club_id: newClubId,
-              country: sub.country || 'china',
-              role: sub.applicant_role,
-              contact_account: sub.submitter || ''
-            })
-          });
-          const grantResult = await grantResp.json();
-          if (grantResult.success) {
-            clubSubmissions[idx].membership_id = grantResult.membership_id;
-          } else {
-            grantWarning = '；自动绑定身份失败：' + (grantResult.message || '未知错误');
-          }
-        } catch (grantErr) {
-          console.error('自动绑定身份失败:', grantErr);
-          grantWarning = '；自动绑定身份请求失败，请手动在成员管理中处理';
-        }
-      }
-
-      clubSubmissions[idx].status = 'approved';
-      clubSubmissions[idx].approved_at = new Date().toISOString();
-      await saveClubSubmissions();
-      flashCardInPlace('club', id, 'approved');
-      showToast('已通过：' + sub.name + grantWarning, grantWarning ? 'error' : 'success');
-      scheduleReviewReload();
-    } else { showToast('审批失败：' + (data.message || ''), 'error'); }
-  } catch { showToast('网络错误', 'error'); }
+    const response = await fetch('../api/submit.php?action=save', {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id,
+        operation,
+        revision: row.submission_ref || row.timestamp || row.submitted_at || ''
+      })
+    });
+    const result = await response.json();
+    if (!response.ok || result.success !== true) {
+      showToast(result.message || '保存审核结果失败', 'error');
+      if (response.status === 400 || response.status === 404 || response.status === 409) scheduleReviewReload();
+      return;
+    }
+    if (operation === 'delete') {
+      clubSubmissions = clubSubmissions.filter(submission => Number(submission.id) !== id);
+      if (currentReviewTab === 'club') renderClubReviewCards();
+      showToast('记录已删除', 'success');
+    } else {
+      clubSubmissions = clubSubmissions.map(submission => Number(submission.id) === id ? result.submission : submission);
+      if (currentReviewTab === 'club') renderClubReviewCards();
+      const message = operation === 'approve' ? '已通过：' + row.name : '已拒绝';
+      showToast(result.warning ? message + '；' + result.warning : message, result.warning ? 'error' : 'success');
+    }
+    scheduleReviewReload();
+  } catch {
+    showToast('未能确认审核结果，请刷新列表后重试', 'error');
+  } finally {
+    clubReviewsInProgress.delete(id);
+  }
 }
-async function rejectClub(id) {
-  if (!confirm('确定拒绝这条提交吗？')) return;
-  const idx = clubSubmissions.findIndex(s => s.id === id);
-  if (idx === -1) return;
-  clubSubmissions[idx].status = 'rejected';
-  clubSubmissions[idx].rejected_at = new Date().toISOString();
-  await saveClubSubmissions();
-  flashCardInPlace('club', id, 'rejected');
-  showToast('已拒绝', 'success');
-  scheduleReviewReload();
+
+function approveClub(id) {
+  return reviewClub(id, 'approve');
 }
-async function deleteClubSubmission(id) {
-  if (!confirm('确定删除这条记录吗？')) return;
-  clubSubmissions = clubSubmissions.filter(s => s.id !== id);
-  await saveClubSubmissions();
-  showToast('记录已删除', 'success');
-  loadReviewData();
+
+function rejectClub(id) {
+  if (confirm('确定拒绝这条提交吗？')) return reviewClub(id, 'reject');
+}
+
+function deleteClubSubmission(id) {
+  if (confirm('确定删除这条记录吗？')) return reviewClub(id, 'delete');
 }
 
 /* ================================================================
@@ -3102,6 +3175,13 @@ function flashCardInPlace(type, id, newStatus) {
     badge.textContent = statusText(newStatus);
   }
   card.classList.add(newStatus === 'rejected' ? 'flash-danger' : 'flash-success');
+
+  // 就地强调：描一圈结果色的边，1.4 秒后收回；同时把这次审批的位置做成一次波纹
+  const mark = newStatus === 'rejected' ? 'just-rejected' : 'just-approved';
+  card.classList.remove('just-approved', 'just-rejected');
+  card.classList.add(mark);
+  setTimeout(() => card.classList.remove(mark), 1400);
+  reviewBento.burst(card);
 }
 
 let reviewReloadTimer = null;
@@ -3112,9 +3192,9 @@ function scheduleReviewReload() {
 
 function switchReviewTab(tab) {
   currentReviewTab = tab;
-  currentFilter = 'all';
+  currentFilter = tab === 'club' ? 'pending' : 'all';
   document.querySelectorAll('#reviewTabBar .chip').forEach(c => c.classList.toggle('active', c.dataset.tab === tab));
-  document.querySelectorAll('#filterChips .chip').forEach(c => c.classList.toggle('active', c.dataset.filter === 'all'));
+  document.querySelectorAll('#filterChips .chip').forEach(c => c.classList.toggle('active', c.dataset.filter === currentFilter));
   loadReviewData();
 }
 
@@ -4614,6 +4694,292 @@ document.getElementById('sidebarOverlay').addEventListener('click', function() {
 
 /* Workspace motion: visual state follows requests without delaying business actions. */
 let workspaceReviewSequence = 0, workspaceUserSequence = 0;
+/* ================================================================
+   BENTO MOTION — 审核卡片的指针交互层
+   移植自 React Bits 的 MagicBento：边缘辉光 / 光标聚光 / 点击波纹 / 微倾。
+   只写 CSS 变量，不逐帧改样式属性；无指针时完全静止。
+   ================================================================ */
+const reviewBento = (() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const TILT = 6, MAGNET = 6, SPOT = 300;
+  const pointer = { x: -1e5, y: -1e5, inside: false, down: null };
+  const light = { x: -1e5, y: -1e5, near: 0, ready: false };
+  const wave = { x: 0, y: 0, t: -1, duration: 1.1, reach: 800 };
+  let cards = [], states = [], rects = [], bounds = null;
+  let dirty = true, raf = 0, last = 0, visible = true, bound = false;
+
+  /* 从种子色解析出 r,g,b，让辉光始终跟主题一致 */
+  function syncGlow() {
+    const raw = getComputedStyle(document.documentElement).getPropertyValue('--seed-primary').trim();
+    const probe = document.createElement('span');
+    probe.style.color = raw || '#8b7cff';
+    probe.style.display = 'none';
+    document.body.appendChild(probe);
+    const rgb = getComputedStyle(probe).color.match(/[\d.]+/g);
+    probe.remove();
+    if (rgb && rgb.length >= 3) {
+      document.documentElement.style.setProperty(
+        '--mb-glow-rgb', rgb.slice(0, 3).map(function (n) { return Math.round(+n); }).join(', ')
+      );
+    }
+  }
+
+  function measure() {
+    dirty = false;
+    bounds = document.getElementById('reviewListContainer');
+    if (bounds) bounds = bounds.getBoundingClientRect(); else bounds = null;
+    rects = cards.map(function (card) { return card ? card.getBoundingClientRect() : null; });
+  }
+
+  function collect() {
+    const list = document.getElementById('reviewListContainer');
+    const next = list ? Array.prototype.slice.call(list.querySelectorAll('.review-card')) : [];
+    if (next.length !== cards.length || next.some(function (el, i) { return el !== cards[i]; })) {
+      cards = next;
+      states = cards.map(function () { return { hot: 0, rx: 0, ry: 0, tx: 0, ty: 0, vrx: 0, vry: 0, vtx: 0, vty: 0, active: false, written: {} }; });
+      if (list && cards.length) list.classList.add('review-list--bento');
+      dirty = true;
+    }
+    return cards;
+  }
+
+  function write(card, state, name, value) {
+    if (state.written[name] === value) return;
+    state.written[name] = value;
+    card.style.setProperty(name, value);
+  }
+
+  function wake(force) {
+    if (!visible || reduced.matches) return;
+    // force：波纹/指针这类一次性事件必须确保有帧在处理，不能被已排队的帧挡掉
+    if (raf && !force) return;
+    if (force && raf) { cancelAnimationFrame(raf); raf = 0; }
+    last = performance.now();
+    raf = requestAnimationFrame(frame);
+  }
+
+  function frame(now) {
+    raf = 0;
+    const dt = Math.min(0.05, (now - last) / 1000 || 0);
+    last = now;
+    if (dirty) measure();
+    const margin = SPOT * 0.5;
+    let busy = false;
+
+    const near = pointer.inside && bounds &&
+      pointer.x > bounds.left - margin && pointer.x < bounds.right + margin &&
+      pointer.y > bounds.top - margin && pointer.y < bounds.bottom + margin ? 1 : 0;
+
+    if (!light.ready && near) { light.x = pointer.x; light.y = pointer.y; light.ready = true; }
+    const follow = 1 - Math.exp(-dt / 0.05);
+    light.x += (pointer.x - light.x) * follow;
+    light.y += (pointer.y - light.y) * follow;
+    const fade = 1 - Math.exp(-dt / (near > light.near ? 0.12 : 0.4));
+    light.near += (near - light.near) * fade;
+    if (Math.abs(near - light.near) < 0.002) light.near = near; else busy = true;
+    if (Math.abs(pointer.x - light.x) + Math.abs(pointer.y - light.y) > 0.3) busy = true;
+
+    let waveRadius = 0, waveAlpha = 0;
+    if (wave.t >= 0) {
+      // 进度直接由墙钟算，不受帧率与 dt 抖动影响
+      const elapsed = (performance.now() - wave.startAt) / 1000;
+      const p = Math.min(1, elapsed / wave.duration);
+      wave.t = elapsed;
+      waveRadius = wave.reach * (1 - Math.pow(1 - p, 2.2));
+      waveAlpha = Math.pow(1 - p, 1.3);
+      if (p >= 1) { wave.t = -1; waveAlpha = 0; } else busy = true;
+    }
+
+    cards.forEach(function (card, i) {
+      const rect = rects[i];
+      if (!card || !rect) return;
+      const st = states[i];
+      const lx = light.x - rect.left, ly = light.y - rect.top;
+      const px = pointer.x - rect.left, py = pointer.y - rect.top;
+      const inside = pointer.inside && px >= 0 && py >= 0 && px <= rect.width && py <= rect.height;
+
+      if (inside !== st.active) {
+        st.active = inside;
+        card.classList.toggle('is-hot', inside);
+        if (inside) card.classList.add('is-near');
+      }
+      if (light.near > 0.01) card.classList.add('is-near');
+      else if (!inside) card.classList.remove('is-near');
+
+      const hotTarget = inside ? 1 : 0;
+      st.hot += (hotTarget - st.hot) * (1 - Math.exp(-dt / (hotTarget > st.hot ? 0.14 : 0.32)));
+      if (Math.abs(hotTarget - st.hot) < 0.002) st.hot = hotTarget; else busy = true;
+
+      const u = Math.min(1, Math.max(0, px / Math.max(1, rect.width))) - 0.5;
+      const v = Math.min(1, Math.max(0, py / Math.max(1, rect.height))) - 0.5;
+      const targets = [inside ? -v * 2 * TILT : 0, inside ? u * 2 * TILT : 0, inside ? u * 2 * MAGNET : 0, inside ? v * 2 * MAGNET : 0];
+      const keys = [['rx', 'vrx'], ['ry', 'vry'], ['tx', 'vtx'], ['ty', 'vty']];
+      const steps = Math.max(1, Math.ceil(dt / (1 / 240)));
+      const h = dt / steps;
+      keys.forEach(function (pair, k) {
+        for (let s = 0; s < steps; s++) {
+          st[pair[1]] += (170 * (targets[k] - st[pair[0]]) - 20 * st[pair[1]]) * h;
+          st[pair[0]] += st[pair[1]] * h;
+        }
+        if (Math.abs(targets[k] - st[pair[0]]) < 0.002 && Math.abs(st[pair[1]]) < 0.01) {
+          st[pair[0]] = targets[k]; st[pair[1]] = 0;
+        } else busy = true;
+      });
+
+      write(card, st, '--mb-x', lx.toFixed(1) + 'px');
+      write(card, st, '--mb-y', ly.toFixed(1) + 'px');
+      write(card, st, '--mb-near', light.near.toFixed(3));
+      write(card, st, '--mb-hot', st.hot.toFixed(3));
+      write(card, st, '--mb-rx', st.rx.toFixed(3) + 'deg');
+      write(card, st, '--mb-ry', st.ry.toFixed(3) + 'deg');
+      write(card, st, '--mb-tx', st.tx.toFixed(2) + 'px');
+      write(card, st, '--mb-ty', st.ty.toFixed(2) + 'px');
+      write(card, st, '--mb-wx', (wave.x - rect.left).toFixed(1) + 'px');
+      write(card, st, '--mb-wy', (wave.y - rect.top).toFixed(1) + 'px');
+      write(card, st, '--mb-wr', waveRadius.toFixed(1) + 'px');
+      write(card, st, '--mb-wa', waveAlpha.toFixed(3));
+    });
+
+    if (busy && visible) raf = requestAnimationFrame(frame);
+  }
+
+  function cardIndex(target) {
+    if (!(target instanceof Element)) return -1;
+    const card = target.closest('.review-card');
+    return card ? cards.indexOf(card) : -1;
+  }
+
+  function startWave(x, y, card) {
+    // bounds 可能还没被首帧测量过（或列表重建后失效），这里兜底重算
+    if (!bounds) measure();
+    if (!bounds) return;
+    wave.x = x; wave.y = y;
+    wave.startAt = performance.now();
+    wave.duration = 0.95;                      // 秒
+    // 波纹沿卡片描边扩散：半径取该卡对角线，光环比容器尺度的更集中、更看得见
+    if (card) {
+      const r = card.getBoundingClientRect();
+      wave.reach = Math.hypot(r.width, r.height) * 1.04;
+    } else {
+      wave.reach = Math.max(
+        Math.hypot(x - bounds.left, y - bounds.top),
+        Math.hypot(x - bounds.right, y - bounds.top),
+        Math.hypot(x - bounds.left, y - bounds.bottom),
+        Math.hypot(x - bounds.right, y - bounds.bottom)
+      ) + 140;
+    }
+    wave.t = 0;                                 // 0 表示进行中，-1 表示空闲
+  }
+
+  // 给每张卡片插入光效层（只在卡片重建后补一次）
+  function decorate() {
+    cards.forEach(function (card) {
+      if (!card || card.dataset.bento === '1') return;
+      card.dataset.bento = '1';
+      const lightEl = document.createElement('span');
+      lightEl.className = 'mb-light';
+      lightEl.setAttribute('aria-hidden', 'true');
+      const borderEl = document.createElement('span');
+      borderEl.className = 'mb-border';
+      borderEl.setAttribute('aria-hidden', 'true');
+      card.insertBefore(borderEl, card.firstChild);
+      card.insertBefore(lightEl, card.firstChild);
+    });
+  }
+
+  function onMove(e) { pointer.x = e.clientX; pointer.y = e.clientY; pointer.inside = true; wake(); }
+  function onDown(e) {
+    pointer.x = e.clientX; pointer.y = e.clientY; pointer.inside = true;
+    pointer.down = cardIndex(e.target);
+    const card = cards[pointer.down];
+    if (card) {
+      card.classList.add('is-pressed');
+      // 按下即起波纹：比等 click 更跟手，也不受卡片内按钮 stopPropagation 的影响
+      if (dirty) measure();
+      startWave(e.clientX, e.clientY, card);
+      wake(true);
+      return;
+    }
+    wake();
+  }
+  function onUp() {
+    if (pointer.down >= 0 && cards[pointer.down]) cards[pointer.down].classList.remove('is-pressed');
+    pointer.down = null;
+    wake();
+  }
+  function onOut(e) {
+    if (e.relatedTarget) return;
+    pointer.inside = false;
+    cards.forEach(function (c) { if (c) c.classList.remove('is-hot', 'is-near', 'is-pressed'); });
+    wake();
+  }
+  function onClick(e) {
+    const i = cardIndex(e.target);
+    if (i < 0 || !cards[i]) return;
+    // 键盘触发的 click（detail===0）没有 pointerdown，这里补一次波纹
+    if (e.detail !== 0) return;
+    if (dirty) measure();
+    const r = cards[i].getBoundingClientRect();
+    startWave(r.left + r.width / 2, r.top + r.height / 2, cards[i]);
+    wake();
+  }
+  function onScroll() { dirty = true; wake(); }
+
+  function bind() {
+    if (bound) return;
+    bound = true;
+    syncGlow();
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerdown', onDown, { passive: true });
+    window.addEventListener('pointerup', onUp, { passive: true });
+    window.addEventListener('pointercancel', onUp, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true, capture: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    document.addEventListener('pointerout', onOut);
+    document.addEventListener('click', onClick, true);
+    new IntersectionObserver(function (entries) {
+      visible = entries.some(function (en) { return en.isIntersecting; });
+      if (visible) { dirty = true; wake(); }
+    }).observe(document.getElementById('reviewListContainer') || document.body);
+  }
+
+  // 卡片列表每次重绘后调用：重建索引、补光效层
+  function refresh() {
+    if (reduced.matches) return;
+    collect();
+    decorate();
+    dirty = true;
+    wake();
+  }
+
+  // 从某张卡片中心发一圈波纹（审批等程序化反馈用）
+  function burst(card) {
+    if (!card || reduced.matches) return;
+    if (dirty) measure();
+    const r = card.getBoundingClientRect();
+    startWave(r.left + r.width / 2, r.top + r.height / 2, card);
+    wake(true);
+  }
+
+  return {
+    bind: bind,
+    refresh: refresh,
+    syncGlow: syncGlow,
+    burst: burst,
+    // 只读快照，供自动化测试与排查使用，不参与任何渲染决策
+    debug: function () {
+      return {
+        cards: cards.length,
+        hasBounds: !!bounds,
+        visible: visible,
+        reduced: reduced.matches,
+        raf: raf,
+        wave: { t: wave.t, reach: wave.reach, x: wave.x, y: wave.y }
+      };
+    }
+  };
+})();
+
 const workspaceMotion = (() => {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const loaded = new Set(), requests = new Map(), animations = new Map(), modalEpochs = new WeakMap();
@@ -4710,7 +5076,7 @@ loadLogs=(options={})=>workspaceMotion.run('logs',()=>workspaceLoaders.loadLogs(
 loadAnalytics=(...args)=>workspaceMotion.run('analytics',()=>workspaceLoaders.loadAnalytics(...args));
 loadInsights=(...args)=>args[0]?.dashboardOnly ? workspaceLoaders.loadInsights(...args) : workspaceMotion.run('insights',()=>workspaceLoaders.loadInsights(...args));
 const workspaceRenderReview=renderCurrentReviewTab;
-renderCurrentReviewTab=(...args)=>{const result=workspaceRenderReview(...args);workspaceMotion.result(document.getElementById('reviewListContainer'));return result;};
+renderCurrentReviewTab=(...args)=>{const result=workspaceRenderReview(...args);workspaceMotion.result(document.getElementById('reviewListContainer'));reviewBento.refresh();return result;};
 const workspaceRenderClubs=renderClubsTable;
 renderClubsTable=(...args)=>{const result=workspaceRenderClubs(...args);workspaceMotion.result(document.getElementById('clubsTableBody'));return result;};
 
@@ -4718,6 +5084,7 @@ renderClubsTable=(...args)=>{const result=workspaceRenderClubs(...args);workspac
    INITIALIZATION
    ================================================================ */
 (async () => {
+  reviewBento.bind();
   if (await checkAuth()) {
     const requestedModule = new URLSearchParams(location.search).get('module');
     if (requestedModule) await applyAdminDeepLink();

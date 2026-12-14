@@ -32,7 +32,7 @@ GitHub Actions 自动构建 Docker 镜像
 
 ```bash
 # SSH 登录服务器，进入网站目录
-cd /www/wwwroot/162.251.93.178
+cd /www/wwwroot/vnfest
 
 # 克隆代码
 git clone https://github.com/VNFestMap/china-visualnovelcircle-maps.git .

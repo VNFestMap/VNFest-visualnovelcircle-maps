@@ -31,6 +31,7 @@ func TestOAuthAccountCompletionWithLoginPagePayload(t *testing.T) {
 				`CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, nickname TEXT, avatar_url TEXT, role TEXT NOT NULL, status TEXT NOT NULL, email TEXT, email_verified_at TEXT, password_hash TEXT, qq_openid TEXT, discord_id TEXT, is_audit INTEGER DEFAULT 0, profile_bio TEXT, membership_application_email_enabled INTEGER DEFAULT 1, display_membership_id INTEGER, language_preference TEXT, credentials_completed_at TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, last_login_at TEXT)`,
 				`CREATE TABLE sessions (id TEXT PRIMARY KEY, user_id INTEGER, ip_address TEXT, user_agent TEXT, expires_at TEXT NOT NULL, is_valid INTEGER NOT NULL DEFAULT 1)`,
 				`CREATE TABLE club_memberships (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, club_id INTEGER NOT NULL, country TEXT, role TEXT, status TEXT)`,
+				`CREATE TABLE audit_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, action TEXT NOT NULL, target_type TEXT, target_id INTEGER, details TEXT, ip_address TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)`,
 			} {
 				if _, err := db.Exec(statement); err != nil {
 					t.Fatal(err)
@@ -95,6 +96,14 @@ func TestOAuthAccountCompletionWithLoginPagePayload(t *testing.T) {
 				t.Fatal("account credentials/provider were not saved correctly")
 			}
 			var loginCookie *http.Cookie
+			var auditActor, auditTarget int64
+			var auditDetails string
+			if err := db.QueryRow("SELECT user_id,target_id,details FROM audit_logs WHERE action='user.register'").Scan(&auditActor, &auditTarget, &auditDetails); err != nil {
+				t.Fatalf("successful OAuth registration was not audited: %v", err)
+			}
+			if auditActor != uid || auditTarget != uid || strings.Contains(auditDetails, "correct-password") || strings.Contains(auditDetails, "test-provider-subject") {
+				t.Fatalf("invalid registration audit: actor=%d target=%d details=%s", auditActor, auditTarget, auditDetails)
+			}
 			for _, cookie := range res.Result().Cookies() {
 				if cookie.Name == "PHPSESSID" {
 					loginCookie = cookie

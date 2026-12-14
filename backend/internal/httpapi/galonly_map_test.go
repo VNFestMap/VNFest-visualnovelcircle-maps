@@ -290,7 +290,7 @@ func TestGalOnlyBeijingMapAPI(t *testing.T) {
 	serverSideStateRequest.AddCookie(&http.Cookie{Name: "PHPSESSID", Value: "map-member-session"})
 	serverSideStateResponse := httptest.NewRecorder()
 	server.ServeHTTP(serverSideStateResponse, serverSideStateRequest)
-	if serverSideStateResponse.Code != http.StatusOK {
+	if serverSideStateResponse.Code != http.StatusForbidden {
 		t.Fatalf("origin-less server-side map state status=%d body=%s", serverSideStateResponse.Code, serverSideStateResponse.Body.String())
 	}
 

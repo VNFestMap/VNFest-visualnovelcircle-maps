@@ -13,16 +13,32 @@
   --tier-label-size: 76px;
   --tier-card-size: 96px;
   --tier-board-radius: 0px;
+  --tier-layout-max: 1480px;
 }
 
 .tier-workspace {
   min-width: 0;
 }
 
-/* Compact chrome only while the tier view is active, so board + pool fit
-   one screen together. */
-.tier-page[data-tool-view="tier"] .main-content {
-  padding-top: calc(var(--tool-topbar-height) + 10px);
+.tier-workspace[hidden],
+.tier-pool-body[hidden] {
+  display: none;
+}
+
+.tier-board-column {
+  min-width: 0;
+  max-width: 1280px;
+}
+
+.tier-page[data-tool-view="tier"] .tool-layout {
+  max-width: var(--tier-layout-max);
+}
+
+/* The desktop header is out of flow, while the mobile header already takes up space. */
+@media (width > 900px) {
+  .tier-page[data-tool-view="tier"] .main-content {
+    padding-top: calc(var(--tool-topbar-height) + 10px);
+  }
 }
 
 .tier-page[data-tool-view="tier"] .page-header {
@@ -632,20 +648,56 @@ body.tier-modal-open {
 }
 
 /* ---------------- Pool / search ---------------- */
-.tier-pool-row {
-  margin-top: 10px;
-  padding: 12px 14px 14px;
-  border: 1px solid var(--vn-border);
-  border-radius: 16px;
-  background: var(--vn-surface);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .38);
-}
-
-.tier-pool-header {
+.tier-pool-toggle {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 15px;
+  color: var(--vn-text-strong);
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tier-pool-toggle:hover {
+  background: var(--vn-surface-2);
+}
+
+.tier-pool-toggle:focus-visible {
+  outline: 2px solid var(--tier-plum);
+  outline-offset: -3px;
+}
+
+.tier-pool-count {
+  min-width: 22px;
+  padding: 2px 5px;
+  border-radius: 99px;
+  background: var(--vn-surface-2);
+  color: var(--vn-text-soft);
+  font-size: 12px;
+  text-align: center;
+}
+
+.tier-pool-chevron {
+  flex: none;
+  margin-inline-start: auto;
+  transform: rotate(180deg);
+}
+
+.tier-pool-toggle[aria-expanded="true"] .tier-pool-chevron {
+  transform: none;
+}
+
+.tier-pool-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 12px 12px;
 }
 
 .tier-eyebrow {
@@ -657,9 +709,9 @@ body.tier-modal-open {
   text-transform: uppercase;
 }
 
-.tier-pool-header h2 {
+.tier-pool-header {
   color: var(--vn-text-strong);
-  font-size: 16px;
+  font-size: 15px;
   letter-spacing: -.02em;
 }
 
@@ -738,8 +790,13 @@ body.tier-modal-open {
 
 .tier-search-row {
   display: flex;
-  align-items: center;
+  align-items: stretch;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.tier-search-row > .tier-search-input-wrap {
+  flex-basis: 100%;
 }
 
 .tier-search-input-wrap {
@@ -779,7 +836,7 @@ body.tier-modal-open {
 }
 
 .tier-search-row select {
-  flex: 0 0 118px;
+  flex: 1 1 0;
   padding: 0 9px;
 }
 
@@ -1345,6 +1402,17 @@ body.tier-modal-open {
 
 /* ---------------- Responsive ---------------- */
 @media (max-width: 900px) {
+  .tier-workspace {
+    --tier-drawer-height: 42dvh;
+    --tier-drawer-handle-height: calc(46px + env(safe-area-inset-bottom));
+    display: block;
+    padding-bottom: var(--tier-drawer-handle-height);
+  }
+
+  .tier-workspace.is-pool-open {
+    padding-bottom: var(--tier-drawer-height);
+  }
+
   .tier-page .tier-page-header {
     align-items: flex-start;
     flex-direction: column;
@@ -1449,14 +1517,12 @@ body.tier-modal-open {
     opacity: 1;
   }
 
-  .tier-pool-row {
-    padding: 14px;
-    border-radius: 13px;
+  .tier-pool-toggle .tier-pool-chevron {
+    transform: rotate(-90deg);
   }
 
-  .tier-pool-header {
-    align-items: flex-start;
-    flex-direction: column;
+  .tier-pool-toggle[aria-expanded="true"] .tier-pool-chevron {
+    transform: rotate(90deg);
   }
 
   .tier-pool-actions {
@@ -1476,21 +1542,10 @@ body.tier-modal-open {
     min-height: 42px;
   }
 
-  .tier-search-row {
-    align-items: stretch;
-    flex-wrap: wrap;
-  }
-
-  .tier-search-input-wrap {
-    flex-basis: 100%;
-  }
-
   .tier-search-row select {
     min-height: 44px;
-    flex: 1 1 0;
   }
 
-  .tier-pool-results,
   .tier-unranked-grid {
     grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   }

@@ -963,3 +963,13 @@ button, input, textarea, select { font: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .cm-vote-project-item, .cm-vote-stage-row, .cm-vote-candidate, .cm-vote-pipeline-step { transition: none; }
 }
+
+/* Compact shared SVG brand. */
+.cm-brand-logo{display:flex;width:96px;--mark-ink:var(--cm-text);--mark-accent:#f95c50}
+.cm-brand-logo img{display:block;width:100%;height:auto}
+@media(max-width:599px){.cm-brand-logo{width:80px}}
+
+/* The contest editor uses the remaining viewport as one continuous surface. */
+.cm-content.cm-content--contest{padding:0;height:calc(100dvh - var(--cm-topbar-height));overflow:hidden;background:var(--cm-surface,var(--vn-surface))}
+.cm-page-enter[data-contest="true"]{height:100%;min-height:0;animation:none}
+.cm-contest-frame{display:block;width:100%;height:100%;border:0;border-radius:0;background:var(--vn-surface)}

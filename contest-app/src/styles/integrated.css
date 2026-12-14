@@ -1,0 +1,37 @@
+html[data-contest-embedded],html[data-contest-embedded] body{height:100%;overflow:hidden;background:var(--vn-surface)}
+.contest-refined.embedded{height:100dvh;min-height:0;display:flex;flex-direction:column;background:var(--vn-surface);--surface:var(--vn-surface);--surface-container:var(--vn-surface);--surface-container-low:var(--vn-surface)}
+.contest-refined.embedded .manager-layout{flex:1;min-height:0;width:100%;max-width:none;margin:0;padding:0;gap:0;grid-template-columns:216px minmax(0,1fr);align-items:stretch;overflow:hidden}
+.contest-refined.embedded .event-list{display:flex;flex-direction:column;min-height:0;height:100%;max-height:none;align-self:stretch;padding:20px 12px;border:0;border-right:1px solid var(--outline-variant);border-radius:0;background:var(--vn-surface);overflow:hidden}
+.embedded .event-list-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.embedded .list-head{position:sticky;top:0;background:var(--vn-surface);z-index:1;padding-bottom:10px}
+.contest-refined.embedded .editor{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;padding:24px 28px 0;border:0;border-radius:0;background:var(--vn-surface);animation:none}
+.embedded .manager-heading{margin-bottom:24px;align-items:center}
+.embedded .manager-heading,.embedded .stage-banner,.embedded .integrated-tabs,.embedded .integrated-save{flex-shrink:0}
+.embedded .integrated-tabs{margin:0;gap:22px;background:var(--vn-surface)}
+.embedded .integrated-panels{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.contest-refined.embedded .manager-panel{padding:24px 0;min-width:0;min-height:0}
+.embedded .manager-panel[hidden]{display:none}
+.contest-refined.embedded .manager-panel:not([hidden]){animation:integrated-panel-in 180ms cubic-bezier(.22,1,.36,1)}
+@keyframes integrated-panel-in{from{opacity:.6;transform:translateY(4px)}to{opacity:1;transform:none}}
+.embedded .manager-panel>.m3-card{border:0;border-radius:0;padding:0;background:transparent;box-shadow:none}
+.embedded .manager-panel>.m3-card>h3:first-child{font-size:15px}
+.embedded .integrated-save{position:sticky;z-index:4;bottom:0;background:var(--vn-surface);padding:14px 0 calc(14px + env(safe-area-inset-bottom));margin:0;border-top:1px solid var(--outline-variant)}
+.embedded .chapter-select{display:none}
+.embedded .mobile-back{align-self:flex-start;flex-shrink:0}
+.public-type-filter{margin:0 0 24px}
+.public-type-filter button{border:1px solid var(--outline-variant);border-radius:8px;background:transparent;color:var(--on-surface);padding:9px 15px}
+.public-type-filter button.active{background:var(--primary-container);color:var(--primary);border-color:var(--primary)}
+@media(max-width:900px) and (min-width:600px){.contest-refined.embedded .manager-layout{grid-template-columns:180px minmax(0,1fr)}.contest-refined.embedded .editor{padding:20px 18px 0}}
+@media(max-width:599px){
+ .contest-refined.embedded .manager-layout{display:block}
+ .contest-refined.embedded .event-list{display:none;padding:18px;border:0}
+ .contest-refined.embedded .list-view .event-list{display:flex}
+ .contest-refined.embedded .list-view .editor{display:none}
+ .embedded .event-list-scroll{max-height:none;flex:1}
+ .contest-refined.embedded .editor{padding:14px 16px 0}
+ .embedded .integrated-tabs{gap:20px}
+ .contest-refined.embedded .manager-panel{padding:20px 0}
+ .embedded .manager-heading{gap:12px;margin-bottom:12px}
+ .embedded .manager-heading h1{font-size:23px}
+ .embedded .integrated-save{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+}

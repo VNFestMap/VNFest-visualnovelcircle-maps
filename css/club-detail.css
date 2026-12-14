@@ -436,13 +436,31 @@
   gap: 8px;
   padding-bottom: 8px;
 }
+.cd-management-buttons > .cd-button {
+  width: 100%;
+}
+.cd-management-buttons .cd-button:focus-visible {
+  outline: 2px solid var(--cd-red);
+  outline-offset: 3px;
+}
+.cd-management-buttons .cd-button-danger {
+  color: var(--cd-red);
+  border-color: color-mix(in srgb, var(--cd-red) 35%, var(--cd-line));
+  background: color-mix(in srgb, var(--cd-red) 6%, var(--cd-surface));
+}
+.cd-management-buttons .cd-button-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--cd-red) 12%, var(--cd-surface));
+}
 .cd-danger-actions {
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
   border-top: 1px solid var(--cd-line);
   margin-top: 8px;
   padding-top: 8px;
+}
+.cd-danger-actions > .cd-button:only-child {
+  grid-column: 1 / -1;
 }
 .cd-community-top {
   display: grid;
@@ -575,6 +593,14 @@
   border-bottom: 1px solid var(--cd-line);
   padding: 20px 0;
 }
+.cd-comment-avatar img {
+  grid-area: 1 / 1;
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.cd-comment-avatar span { grid-area: 1 / 1; }
 .cd-comment-avatar {
   width: 32px;
   height: 32px;
@@ -603,8 +629,9 @@
   overflow-wrap: anywhere;
 }
 .cd-comment-meta time {
-  font-size: 10px;
-  color: var(--cd-muted);
+  white-space: nowrap;
+  font-size: 12px;
+  color: inherit;
 }
 .cd-delete {
   margin-left: auto;

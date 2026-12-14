@@ -65,10 +65,13 @@ func TestBotPortraitAndPublicationMigrationCompatibility(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := func(method, endpoint, body string, session string) *httptest.ResponseRecorder {
+	request := func(method, endpoint, body string, session string, bearer ...string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, "http://test"+endpoint, strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Origin", "http://test")
+		if len(bearer) > 0 {
+			req.Header.Set("Authorization", "Bearer "+bearer[0])
+		}
 		if session != "" {
 			req.AddCookie(&http.Cookie{Name: "PHPSESSID", Value: session})
 		}
@@ -76,11 +79,11 @@ func TestBotPortraitAndPublicationMigrationCompatibility(t *testing.T) {
 		server.ServeHTTP(res, req)
 		return res
 	}
-	clubs := request(http.MethodGet, "/api/bot.php?action=clubs&token=bot-secret", "", "")
+	clubs := request(http.MethodGet, "/api/bot.php?action=clubs", "", "", cfg.BotAPIKey)
 	if clubs.Code != http.StatusOK || !strings.Contains(clubs.Body.String(), "测试社团") || !strings.Contains(clubs.Body.String(), `"contact_hidden":true`) {
 		t.Fatalf("bot clubs status=%d body=%s", clubs.Code, clubs.Body.String())
 	}
-	if got := request(http.MethodPost, "/api/bot.php?action=clubs&token=bot-secret", "{}", ""); got.Code != http.StatusMethodNotAllowed {
+	if got := request(http.MethodPost, "/api/bot.php?action=clubs", "{}", "", cfg.BotAPIKey); got.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("bot GET-only status=%d body=%s", got.Code, got.Body.String())
 	}
 	tokenResponse := request(http.MethodPost, "/api/bot.php?action=bot_tokens_create", `{"club_id":7,"name":"test","approve_membership":true}`, "compat-admin")
@@ -97,11 +100,11 @@ func TestBotPortraitAndPublicationMigrationCompatibility(t *testing.T) {
 	if listedTokens.Code != http.StatusOK || !strings.Contains(listedTokens.Body.String(), `"active":true`) {
 		t.Fatalf("new bot token should remain active: status=%d body=%s", listedTokens.Code, listedTokens.Body.String())
 	}
-	clubActivity := request(http.MethodGet, "/api/bot.php?action=club_activity&token="+tokenPayload.Token, "", "")
+	clubActivity := request(http.MethodGet, "/api/bot.php?action=club_activity", "", "", tokenPayload.Token)
 	if clubActivity.Code != http.StatusOK || !strings.Contains(clubActivity.Body.String(), "测试社团") {
 		t.Fatalf("club bot activity status=%d body=%s", clubActivity.Code, clubActivity.Body.String())
 	}
-	full := request(http.MethodGet, "/api/bot.php?action=clubs&token="+tokenPayload.Token+"&full=1", "", "")
+	full := request(http.MethodGet, "/api/bot.php?action=clubs&full=1", "", "", tokenPayload.Token)
 	if full.Code != http.StatusForbidden {
 		t.Fatalf("club bot full status=%d body=%s", full.Code, full.Body.String())
 	}
@@ -114,7 +117,7 @@ func TestBotPortraitAndPublicationMigrationCompatibility(t *testing.T) {
 		t.Fatalf("publication migration repeat status=%d body=%s", repeat.Code, repeat.Body.String())
 	}
 
-	portrait := request(http.MethodPost, "/club-operation-portrait/api/index.php?action=analyze", `{"basic_info":{},"dimensions":{},"base_scores":{}}`, "")
+	portrait := request(http.MethodPost, "/club-operation-portrait/api/index.php?action=analyze", `{"basic_info":{},"dimensions":{},"base_scores":{}}`, "compat-admin")
 	if portrait.Code != http.StatusOK || !strings.Contains(portrait.Body.String(), `"llm_error":true`) {
 		t.Fatalf("portrait fallback status=%d body=%s", portrait.Code, portrait.Body.String())
 	}
@@ -134,6 +137,7 @@ func TestBotPortraitAndPublicationMigrationCompatibility(t *testing.T) {
 	_ = writer.Close()
 	req := httptest.NewRequest(http.MethodPost, "http://test/api/quiz_hub.php?action=shared_upload", &multipartBody)
 	req.Header.Set("Content-Type", writer.FormDataContentType())
+	req.Header.Set("Origin", "http://test")
 	req.AddCookie(&http.Cookie{Name: "PHPSESSID", Value: "compat-admin"})
 	res := httptest.NewRecorder()
 	server.ServeHTTP(res, req)

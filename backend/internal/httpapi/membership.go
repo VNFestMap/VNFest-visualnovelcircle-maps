@@ -163,6 +163,8 @@ func (s *Server) membershipMembers(w http.ResponseWriter, r *http.Request) {
 		writeJSONStatus(w, http.StatusForbidden, map[string]any{"success": false, "message": "权限不足"})
 		return
 	}
+	_, role := s.optionalSessionUser(r)
+	isSuper := role == "super_admin"
 	rows, err := s.db.QueryContext(r.Context(), `SELECT cm.id, cm.user_id, cm.role, cm.status, cm.joined_at, COALESCE(cm.application_email_enabled, 1), COALESCE(cm.qq_account, ''), COALESCE(cm.contact_account, ''), COALESCE(cm.apply_role, ''), COALESCE(cm.is_student, 0), COALESCE(cm.join_method, ''), COALESCE(cm.external_club_name, ''), COALESCE(cm.external_club_role, ''), COALESCE(cm.apply_reason, ''), u.username, COALESCE(u.nickname, ''), COALESCE(u.email, ''), COALESCE(u.avatar_url, '') FROM club_memberships cm JOIN users u ON u.id = cm.user_id WHERE cm.club_id = ? AND COALESCE(cm.country, 'china') = ? AND cm.status = 'active' ORDER BY cm.joined_at ASC`, clubID, country)
 	if err != nil {
 		writeJSONStatus(w, http.StatusServiceUnavailable, map[string]any{"success": false, "message": "成员查询失败"})
@@ -170,8 +172,6 @@ func (s *Server) membershipMembers(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 	result := make([]map[string]any, 0)
-	_, role := s.optionalSessionUser(r)
-	isSuper := role == "super_admin"
 	for rows.Next() {
 		var id, memberID int64
 		var memberRole, status string
@@ -531,58 +531,62 @@ func (s *Server) membershipGrantFromSubmission(w http.ResponseWriter, r *http.Re
 		writeJSON(w, map[string]any{"success": false, "message": "缺少有效的用户 ID 或同好会 ID"})
 		return
 	}
-	var active int64
-	if err := s.db.QueryRowContext(r.Context(), "SELECT id FROM users WHERE id=? AND status='active'", targetUserID).Scan(&active); err != nil {
-		writeJSONStatus(w, http.StatusNotFound, map[string]any{"success": false, "message": "提交用户不存在或已停用"})
-		return
-	}
 	contact := firstNonEmpty(mapString(input, "contact_account"), mapString(input, "qq_account"))
+	result, status := s.grantSubmissionMembership(r.Context(), targetUserID, clubID, country, role, contact)
+	writeJSONStatus(w, status, result)
+}
+
+func (s *Server) grantSubmissionMembership(ctx context.Context, targetUserID, clubID int64, country, role, contact string) (map[string]any, int) {
+	if s.db == nil {
+		return map[string]any{"success": false, "message": "成员服务不可用"}, http.StatusServiceUnavailable
+	}
+	var active int64
+	if err := s.db.QueryRowContext(ctx, "SELECT id FROM users WHERE id=? AND status='active'", targetUserID).Scan(&active); err != nil {
+		return map[string]any{"success": false, "message": "提交用户不存在或已停用"}, http.StatusNotFound
+	}
 	var membershipID int64
 	var existingStatus string
-	err := s.db.QueryRowContext(r.Context(), "SELECT id,status FROM club_memberships WHERE user_id=? AND club_id=? AND COALESCE(country,'china')=? LIMIT 1", targetUserID, clubID, country).Scan(&membershipID, &existingStatus)
+	err := s.db.QueryRowContext(ctx, "SELECT id,status FROM club_memberships WHERE user_id=? AND club_id=? AND COALESCE(country,'china')=? LIMIT 1", targetUserID, clubID, country).Scan(&membershipID, &existingStatus)
 	hasExisting := err == nil
 	if err != nil && err != sql.ErrNoRows {
-		writeJSONStatus(w, http.StatusServiceUnavailable, map[string]any{"success": false, "message": "读取成员身份失败"})
-		return
+		return map[string]any{"success": false, "message": "读取成员身份失败"}, http.StatusServiceUnavailable
 	}
 	grantMode := "created"
-	tx, err := s.db.BeginTx(r.Context(), nil)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		writeJSONStatus(w, http.StatusInternalServerError, map[string]any{"success": false, "message": "自动绑定身份失败"})
-		return
+		return map[string]any{"success": false, "message": "自动绑定身份失败"}, http.StatusInternalServerError
 	}
 	defer tx.Rollback()
 	if hasExisting && existingStatus == "active" {
 		grantMode = "already_active"
 	} else if hasExisting {
-		_, err = tx.ExecContext(r.Context(), `UPDATE club_memberships SET role=?,status='active',apply_role=?,join_method='club_submit',qq_account=?,contact_account=?,left_at=NULL,joined_at=CURRENT_TIMESTAMP,reviewed_at=NULL,reviewed_by=NULL WHERE id=?`, role, role, contact, contact, membershipID)
+		_, err = tx.ExecContext(ctx, `UPDATE club_memberships SET role=?,status='active',apply_role=?,join_method='club_submit',qq_account=?,contact_account=?,left_at=NULL,joined_at=CURRENT_TIMESTAMP,reviewed_at=NULL,reviewed_by=NULL WHERE id=?`, role, role, contact, contact, membershipID)
 		grantMode = "reactivated"
 		if err == nil {
-			_, err = tx.ExecContext(r.Context(), "UPDATE users SET display_membership_id=NULL WHERE display_membership_id=?", membershipID)
+			_, err = tx.ExecContext(ctx, "UPDATE users SET display_membership_id=NULL WHERE display_membership_id=?", membershipID)
 		}
 	} else {
-		result, insertErr := tx.ExecContext(r.Context(), `INSERT INTO club_memberships(user_id,club_id,role,status,qq_account,contact_account,apply_role,is_student,country,join_method,external_club_name,external_club_role,apply_reason) VALUES(?,?,?,'active',?,?,?,0,?,'club_submit','','','同好会信息提交通过后自动绑定')`, targetUserID, clubID, role, contact, contact, role, country)
+		result, insertErr := tx.ExecContext(ctx, `INSERT INTO club_memberships(user_id,club_id,role,status,qq_account,contact_account,apply_role,is_student,country,join_method,external_club_name,external_club_role,apply_reason) VALUES(?,?,?,'active',?,?,?,0,?,'club_submit','','','同好会信息提交通过后自动绑定')`, targetUserID, clubID, role, contact, contact, role, country)
 		err = insertErr
 		if err == nil {
 			membershipID, err = result.LastInsertId()
 		}
 	}
 	if err != nil {
-		writeJSONStatus(w, http.StatusConflict, map[string]any{"success": false, "message": "自动绑定身份失败"})
-		return
+		return map[string]any{"success": false, "message": "自动绑定身份失败"}, http.StatusConflict
 	}
 	if err := tx.Commit(); err != nil {
-		writeJSONStatus(w, http.StatusConflict, map[string]any{"success": false, "message": "自动绑定身份失败"})
-		return
+		return map[string]any{"success": false, "message": "自动绑定身份失败"}, http.StatusConflict
 	}
-	clubName := s.clubCodeClubName(r.Context(), clubID, country)
+	clubName := s.clubCodeClubName(ctx, clubID, country)
 	roleLabel := map[string]string{"external": "其他", "member": "成员", "manager": "管理员", "representative": "负责人"}[role]
 	if roleLabel == "" {
 		roleLabel = role
 	}
-	s.membershipGrantNotification(r.Context(), targetUserID, membershipID, clubName, roleLabel)
-	_ = active
-	writeJSON(w, map[string]any{"success": true, "message": "已自动绑定同好会身份", "membership_id": membershipID, "grant_mode": grantMode})
+	if grantMode != "already_active" {
+		s.membershipGrantNotification(ctx, targetUserID, membershipID, clubName, roleLabel)
+	}
+	return map[string]any{"success": true, "message": "已自动绑定同好会身份", "membership_id": membershipID, "grant_mode": grantMode}, http.StatusOK
 }
 
 func (s *Server) membershipGrantNotification(ctx context.Context, userID, membershipID int64, clubName, roleLabel string) {

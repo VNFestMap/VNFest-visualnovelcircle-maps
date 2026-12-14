@@ -41,6 +41,7 @@ func TestAutomaticAuditCapturesMultipartBusinessFields(t *testing.T) {
 	_ = writer.Close()
 	req := httptest.NewRequest(http.MethodPost, "http://test/api/galonly.php?action=upload_image&event_code=beijing", &body)
 	req.Header.Set("Content-Type", writer.FormDataContentType())
+	req.Header.Set("Origin", "http://test")
 	res := httptest.NewRecorder()
 	server.ServeHTTP(res, req)
 	var targetID int64
@@ -64,6 +65,7 @@ func TestAutomaticAuditPreservesBusinessDecision(t *testing.T) {
 	})
 	req := httptest.NewRequest(http.MethodPost, "http://test/api/galonly.php?action=resolve", strings.NewReader(`{"application_id":42,"decision":"reject"}`))
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", "http://test")
 	server.ServeHTTP(httptest.NewRecorder(), req)
 	var details string
 	if err := server.db.QueryRow(`SELECT details FROM audit_logs LIMIT 1`).Scan(&details); err != nil {
@@ -147,14 +149,14 @@ func TestRecordAuditSanitizesSecretsAndPreservesOperationContext(t *testing.T) {
 	}
 }
 
-func TestLegacyAdminTokenAuditHasSuperAdminRoleWithoutUserID(t *testing.T) {
+func TestLegacyAdminTokenDoesNotInventAuditIdentity(t *testing.T) {
 	server := newAuditTestServer(t)
 	server.cfg.LegacyAuthEnabled = true
 	server.cfg.AdminToken = "admin-token-for-test"
 	req := httptest.NewRequest(http.MethodPost, "http://test/api/users.php?action=update", nil)
 	req.Header.Set("X-Admin-Token", server.cfg.AdminToken)
 	actor := server.auditActor(req)
-	if actor == nil || actor.ID != 0 || actor.Role != "super_admin" {
+	if actor != nil {
 		t.Fatalf("legacy token actor mismatch: %#v", actor)
 	}
 	server.recordAudit(req.Context(), req, actor, "users.update", "user", nil, nil)
@@ -166,8 +168,8 @@ func TestLegacyAdminTokenAuditHasSuperAdminRoleWithoutUserID(t *testing.T) {
 	if userID.Valid {
 		t.Fatalf("legacy token unexpectedly received user id %d", userID.Int64)
 	}
-	if !strings.Contains(details, `"actor_role":"super_admin"`) {
-		t.Fatalf("legacy token role missing: %s", details)
+	if !strings.Contains(details, `"actor_role":null`) {
+		t.Fatalf("unverified token received an audit role: %s", details)
 	}
 }
 
@@ -182,6 +184,7 @@ func TestAutomaticAuditRunsAfterSuccessfulHandler(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "http://test/api/audit_fixture.php?action=create&token=not-logged", strings.NewReader(`{"id":41,"password":"hidden"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.RemoteAddr = "203.0.113.8:80"
+	req.Header.Set("Origin", "http://test")
 	res := httptest.NewRecorder()
 	server.ServeHTTP(res, req)
 	if res.Code != http.StatusOK || !committed {
@@ -206,6 +209,7 @@ func TestAuditWriteFailureDoesNotChangeBusinessResponse(t *testing.T) {
 		writeJSON(w, map[string]any{"success": true, "committed": true})
 	})
 	req := httptest.NewRequest(http.MethodPost, "http://test/api/audit_failure_fixture.php?action=update", nil)
+	req.Header.Set("Origin", "http://test")
 	res := httptest.NewRecorder()
 	server.ServeHTTP(res, req)
 	if res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"committed":true`) {

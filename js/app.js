@@ -3999,7 +3999,7 @@ function loadClubDetailReact() {
         script.remove();
         reject(new Error('Detail component load timed out'));
       }, 10000);
-      script.src = './js/club-detail-react.js?v=20260930-layout-a-v1';
+      script.src = './js/club-detail-react.js?v=20261214-comments';
       script.onload = () => {
         window.clearTimeout(timer);
         window.VNFClubDetail ? resolve() : reject(new Error('Detail component unavailable'));
@@ -4966,11 +4966,6 @@ function showMapBubbleByProvince(provinceName, anchorX, anchorY) {
 }
 
 const MapUtils = {
-  colorByCount: (count, maxCount) => {
-    if (!count) return '#ffdce9';
-    const ratio = Math.max(0, Math.min(1, count / Math.max(1, maxCount)));
-    return ratio > 0.75 ? '#c2185b' : ratio > 0.5 ? '#d94f84' : ratio > 0.25 ? '#ec78a5' : '#f59cc0';
-  },
   getBadgeOffset: (id) => ({ sh: { dx: 16, dy: -10 }, hk: { dx: 20, dy: -12 }, mc: { dx: -18, dy: 10 }, hb: { dx: 0, dy: 20 }, im: { dx: 0, dy: 0 } }[id] || { dx: 0, dy: 0 }),
   ensurePointInsideProvince: (pathNode, box, preferred) => {
     const svg = pathNode?.ownerSVGElement;
@@ -5029,16 +5024,7 @@ function renderChinaMap() {
       'gd': '广东', 'hk': '香港', 'mc': '澳门', 'tw': '台湾'
     };
 
-    const allCounts = Array.from(State.provinceGroupsMap.entries())
-      .filter(([k]) => k !== '海外').map(([, arr]) => arr.length);
-    const maxCount = allCounts.length ? Math.max(...allCounts) : 1;
-
-    // 更新颜色
-    g.selectAll('.province').each(function() {
-      const provinceName = idToName[this.id];
-      const count = State.provinceGroupsMap.get(provinceName)?.length || 0;
-      d3.select(this).style('fill', MapUtils.colorByCount(count, maxCount));
-    });
+    g.selectAll('.province').style('fill', null);
 
     g.selectAll('.count-layer').remove();
     const badgeLayer = g.append('g').attr('class', 'count-layer');
@@ -5432,18 +5418,8 @@ const japanNameMap = Object.fromEntries(
       return;
     }
 
-    const allCounts = Array.from(State.japanGroupsMap.values()).map(arr => arr.length);
-    const maxCount = allCounts.length ? Math.max(...allCounts) : 1;
     const BASE_SCREEN_RADIUS = 8;
-
-    g.selectAll('.province').each(function() {
-      const chineseName = japanNameMap[this.id];
-      if (!chineseName) return;
-      const count = State.japanGroupsMap.get(chineseName)?.length || 0;
-      d3.select(this)
-        .style('fill', MapUtils.colorByCount(count, maxCount))
-        .style('cursor', 'pointer');
-    });
+    g.selectAll('.province').style('fill', null).style('cursor', 'pointer');
 
     g.selectAll('.count-layer').remove();
     const badgeLayer = g.append('g').attr('class', 'count-layer');

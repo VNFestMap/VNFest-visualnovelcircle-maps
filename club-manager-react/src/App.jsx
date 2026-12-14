@@ -14,8 +14,8 @@ const SettingsTab = lazy(() => import('./tabs/SettingsTab.jsx'));
 const CodesTab = lazy(() => import('./tabs/CodesTab.jsx'));
 const BotTokensTab = lazy(() => import('./tabs/BotTokensTab.jsx'));
 const RecommendationsTab = lazy(() => import('./tabs/RecommendationsTab.jsx'));
+const ContestTab = lazy(() => import('./tabs/ContestTab.jsx'));
 const ProjectsTab = lazy(() => import('./tabs/ProjectsTab.jsx'));
-const VoteProjectsTab = lazy(() => import('./tabs/VoteProjectsTab.jsx'));
 const RecognitionTab = lazy(() => import('./tabs/RecognitionTab.jsx'));
 const JiangsuTab = lazy(() => import('./tabs/JiangsuTab.jsx'));
 const UsersTab = lazy(() => import('./tabs/UsersTab.jsx'));
@@ -23,7 +23,7 @@ const UsersTab = lazy(() => import('./tabs/UsersTab.jsx'));
 const renderers = {
   pending: MembershipsTab, diplomatic: MembershipsTab, approved: MembershipsTab,
   members: MembersTab, settings: SettingsTab, codes: CodesTab, bot_tokens: BotTokensTab,
-  recommendations: RecommendationsTab, projects: ProjectsTab, vote_projects: VoteProjectsTab, recognition: RecognitionTab,
+  recommendations: RecommendationsTab, projects: ProjectsTab, vote_projects: ContestTab, recognition: RecognitionTab,
   jiangsu: JiangsuTab, users: UsersTab,
 };
 
@@ -290,7 +290,7 @@ export default function App() {
         >
           <Suspense fallback={<div className="cm-tab-loading"><Spin /></div>}>
             {/* Remounting on tab/club change replays the page-enter transition. */}
-            <div className="cm-page-enter" key={`${activeTab}:${selectedKey}`}>
+            <div className="cm-page-enter" data-contest={activeTab === 'vote_projects' ? 'true' : undefined} key={`${activeTab}:${selectedKey}`}>
               <ActiveTab mode={activeTab} />
             </div>
           </Suspense>

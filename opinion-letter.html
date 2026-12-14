@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+ <title>意见信箱 · VNFestCN</title>
+ <link rel="stylesheet" href="/css/opinion-letters.css?v=20261031-oauth">
+ <script defer src="/js/vnfest-logo.js?v=20261025-submit-live-1"></script><script defer src="/js/opinion-letter.js?v=20261031-optional-login"></script>
+</head>
+<body>
+ <header class="site-header"><a href="/index.html" class="brand">VNFest<span>CN</span></a><span class="header-label">社群意见信箱</span><a href="#write" class="header-link">意见投递</a></header>
+ <main class="letter-layout">
+  <section class="introduction" aria-labelledby="pageTitle">
+   <h1 id="pageTitle">意见信件投递</h1>
+   <div class="intro-copy"><p>本渠道面向 VNFestCN 交流群成员，包括同好会负责人、普通社员及其他参与交流的成员。可匿名投递，也可登录账号后署名投递。</p><p>征集建议、不同意见及合理批评，不要求对相关问题形成一致意见。</p></div>
+   <div class="mobile-info-actions"><button type="button" class="secondary" data-info-section=".topics" aria-haspopup="dialog" aria-controls="infoDialog">征集范围</button><button type="button" class="secondary" data-info-section=".next-steps" aria-haspopup="dialog" aria-controls="infoDialog">后续安排</button></div>
+   <section class="topics" aria-labelledby="topicsTitle"><h2 id="topicsTitle">征集范围</h2><ol><li>社群交流方式、联络机制及相关安排</li><li>日常交流、联合活动或合作中的问题与不满</li><li>社群规则、信息公开及沟通方式的改进</li><li>VNFestCN 未来发展方向及合作形式</li><li>其他需要关注、讨论或改善的事项</li></ol></section>
+   <section class="next-steps"><h2>后续安排</h2><p>本渠道持续开放，计划于 <strong>2026 年 12 月</strong>对已收集的问题在群内集中回应并推动处理。</p><p>可直接改善的事项将尽可能落实；涉及多方意见或暂时无法解决的问题，将说明情况，并视需要进一步讨论。</p></section>
+  </section>
+  <section class="letter-paper" id="write" aria-labelledby="writeTitle">
+   <h2 id="writeTitle">提交信件</h2><p class="muted">信件仅供管理方内部整理，不自动公开。</p>
+   <div id="sessionStatus" class="session-box" role="status">正在确认登录状态…</div>
+   <p id="loginPrompt" hidden><button class="secondary" type="button" id="openLogin">登录账号（选填）</button></p>
+   <button type="button" id="retrySession" class="secondary" hidden>重新检查登录</button>
+   <form id="letterForm" hidden>
+    <fieldset class="identity"><legend>署名方式</legend><label><input type="radio" name="identity_mode" value="anonymous" checked>匿名投递</label><label><input type="radio" name="identity_mode" value="signed">账号署名</label><p id="identityHint" class="hint">不随信保存账号 ID 和账号名称。</p></fieldset>
+    <label for="category">主题分类</label><select id="category" name="category"><option value="other">其他事项</option><option value="communication">交流与联络</option><option value="cooperation">活动与合作</option><option value="rules">规则与公开</option><option value="future">未来发展</option></select>
+    <label for="title">信件标题 <span class="required">必填</span></label><input id="title" name="title" required autocomplete="off"><span class="hint">2–120 字</span>
+    <div class="label-row"><label for="content">信件正文 <span class="required">必填</span></label><span id="contentCount" class="hint">0 / 10000</span></div><textarea id="content" name="content" rows="10" required placeholder="请说明相关情况、意见或建议。" autocomplete="off" aria-describedby="contentHelp contentCount"></textarea><span class="hint" id="contentHelp">10–10000 字。请区分事实与个人判断，避免填写无关个人信息。</span>
+    <label class="consent"><input id="consent" type="checkbox" required><span>我确认按所选署名方式提交，信件仅供管理方内部整理。</span></label>
+    <div id="formMessage" class="form-message" role="status" aria-live="polite" hidden></div>
+    <button class="button submit" id="submitLetter" type="submit">提交信件</button>
+   </form>
+   <section id="receipt" class="receipt" hidden tabindex="-1"><h3>提交成功</h3><label for="receiptID">回执编号</label><input id="receiptID" readonly><p class="hint">回执仅证明接收成功，不提供信件查询或逐封回复。</p><button type="button" id="anotherLetter" class="secondary">继续提交</button></section>
+   <noscript>请启用 JavaScript 后登录并投递信件。</noscript>
+  </section>
+ </main>
+ <dialog id="infoDialog" class="info-dialog" aria-labelledby="infoDialogTitle"><div class="info-dialog-header"><h2 id="infoDialogTitle"></h2><button type="button" id="closeInfoDialog" class="info-dialog-close" aria-label="关闭弹窗" autofocus>×</button></div><div id="infoDialogContent" class="info-dialog-content"></div></dialog>
+ <dialog id="loginDialog" class="info-dialog login-dialog" aria-labelledby="loginDialogTitle"><div class="info-dialog-header"><h2 id="loginDialogTitle">登录 VNFest</h2><button type="button" id="closeLogin" class="info-dialog-close" aria-label="关闭登录弹窗">×</button></div><form id="modalLoginForm"><label for="modalUsername">用户名或邮箱</label><input id="modalUsername" name="username" autocomplete="username" required autofocus><label for="modalPassword">密码</label><input id="modalPassword" name="password" type="password" autocomplete="current-password" required><p id="loginError" class="form-message" role="alert" hidden></p><button id="modalLoginSubmit" class="button submit" type="submit">登录</button></form><div id="oauthOptions" class="oauth-options" hidden><div class="oauth-label">第三方登录</div><div class="oauth-buttons"><button type="button" id="oauthQQ" class="secondary" hidden>QQ 登录</button><button type="button" id="oauthDiscord" class="secondary" hidden>Discord 登录</button></div></div><button type="button" id="otherLogin" class="login-other">注册或找回密码</button><p id="otherLoginHint" class="hint" hidden>请在新窗口完成操作，完成后返回此页。</p></dialog>
+</body></html>

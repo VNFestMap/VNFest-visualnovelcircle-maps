@@ -28,6 +28,8 @@ func (s *Server) clubList(w http.ResponseWriter, r *http.Request, fileName, coun
 		return
 	}
 	if r.Method != http.MethodGet {
+		s.jsonMu.Lock()
+		defer s.jsonMu.Unlock()
 		s.clubListWrite(w, r, fileName, country)
 		return
 	}
@@ -50,6 +52,7 @@ func (s *Server) clubList(w http.ResponseWriter, r *http.Request, fileName, coun
 		if !ok {
 			continue
 		}
+		delete(item, "approval_ref")
 		itemCountry := stringValue(item["country"])
 		if itemCountry == "" {
 			itemCountry = country

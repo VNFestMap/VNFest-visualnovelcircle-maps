@@ -1,5 +1,9 @@
 DirectoryIndex login.html index.html
 
+<FilesMatch "(?i)^(password_reset_codes|register_email_codes)\.json(?:[^a-z0-9_].*)?$">
+    Require all denied
+</FilesMatch>
+
 # Block direct access to server-side includes and database files.
 RewriteRule ^includes/ - [F,L]
 RewriteRule ^data/.*\.(db|sqlite)$ - [F,L]

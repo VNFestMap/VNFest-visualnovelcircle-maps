@@ -42,3 +42,12 @@ wiki/uploads/
 .DS_Store
 Thumbs.db
 *.log
+
+.codex*
+.agents/
+.local/
+artifacts/
+exports/
+contest-app/
+**/node_modules/
+**/dist/

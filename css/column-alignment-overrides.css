@@ -1,0 +1,27 @@
+/* Keep the published column layout aligned while the shared button shape
+   stylesheet keeps its global centering default. */
+.pt-nav-item:not([data-button-shape="keep"]) {
+  justify-content: flex-start !important;
+  text-align: left !important;
+}
+
+.pt-nav-icon-wrap {
+  width: 22px;
+  flex: 0 0 22px;
+}
+
+.pt-side-user-main:not([data-button-shape="keep"]) {
+  justify-content: flex-start !important;
+  text-align: left !important;
+}
+
+.pt-side-user-text {
+  align-items: stretch;
+  text-align: left;
+}
+
+@media (max-width: 900px) {
+  .pt-nav-item:not([data-button-shape="keep"]) {
+    justify-content: center !important;
+  }
+}

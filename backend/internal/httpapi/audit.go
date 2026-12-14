@@ -101,6 +101,11 @@ func (s *Server) auditRequestSnapshot(r *http.Request) *auditRequestSnapshot {
 }
 
 func (s *Server) shouldSkipAutomaticAudit(r *http.Request) bool {
+	// This endpoint writes minimal administrator-only audit entries itself.
+	// Automatic auditing would associate anonymous submissions with accounts.
+	if r.URL.Path == "/api/opinion_letters.php" {
+		return true
+	}
 	if r.URL.Path == "/api/galonly_booths.php" && r.URL.Query().Get("action") == "track" {
 		// Tracking deliberately returns 204 even when the event is discarded;
 		// recording it as a successful administrator operation is misleading.
@@ -164,6 +169,9 @@ func (s *Server) finishAutomaticAudit(r *http.Request, snapshot *auditRequestSna
 	if actor == nil {
 		actor = s.auditActorFromResponse(r, response)
 	}
+	if targetID == nil && targetType == "user" && snapshot.path == "/api/auth.php" && actor != nil && actor.ID > 0 {
+		targetID = &actor.ID
+	}
 	details := safeAuditDetails(r, snapshot.body, response.body.Bytes())
 	if _, exists := details["result"]; !exists {
 		details["result"] = "success"
@@ -200,6 +208,9 @@ func (s *Server) auditActorFromResponse(r *http.Request, response *auditResponse
 			}
 			clone := r.Clone(r.Context())
 			clone.Header = r.Header.Clone()
+			// Replace the retired pre-login cookie instead of appending a second
+			// cookie with the same name (Request.Cookie returns the first one).
+			clone.Header.Del("Cookie")
 			clone.AddCookie(cookie)
 			if actor := s.auditActor(clone); actor != nil {
 				return actor
@@ -270,7 +281,8 @@ func auditActionForRequest(r *http.Request, body map[string]any, response []byte
 	if r.URL.Path == "/api/auth.php" {
 		mapped := map[string]string{
 			"login_local": "user.login", "logout": "user.logout", "register_local": "user.register",
-			"send_register_code": "user.send_register_code", "send_password_reset_code": "user.send_password_reset_code",
+			"oauth_complete_account": "user.register",
+			"send_register_code":     "user.send_register_code", "send_password_reset_code": "user.send_password_reset_code",
 			"reset_password": "user.reset_password", "change_password": "user.change_password", "set_password": "user.set_password",
 			"send_code": "user.send_code", "bind_email": "user.bind_email", "unbind_email": "user.unbind_email",
 			"update_profile": "user.update_profile", "update_display_club": "user.update_display_club",

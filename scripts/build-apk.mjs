@@ -100,7 +100,7 @@ import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 
 public class MainActivity extends BridgeActivity {
-  private static final String BACKEND_HOST = "162.251.93.178";
+  private static final String BACKEND_HOST = "map.vnfest.top";
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {

@@ -50,7 +50,7 @@ git diff --check
 nginx -t
 ```
 
-生产服务器 `162.251.93.178` 的 Go 服务本机和公网健康检查均为 `status: ok`，MySQL 连接正常，文件完整性正常，PHP upstream 为 disabled。
+生产服务器 的 Go 服务本机和公网健康检查均为 `status: ok`，MySQL 连接正常，文件完整性正常，PHP upstream 为 disabled。
 
 真实浏览器验证履历书 CnGal 搜索结果 3/3 图片加载成功；CnGal、Steam CDN 和旧 Bangumi 图片代理请求均返回 HTTP 200。
 

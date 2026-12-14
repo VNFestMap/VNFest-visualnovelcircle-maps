@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import '../../css/button-shapes.css';
+import '../../css/column-alignment-overrides.css';
 
 const POSTS_API = '/api/posts.php';
 const IMAGES_API = '/api/post_images.php';
@@ -44,17 +45,6 @@ async function apiPost(action, payload = {}) {
 }
 
 const MESSAGES_API = '/api/messages.php';
-
-const VOTE_PROJECTS_API = '/api/vote_projects.php';
-
-async function voteProjectsGet(params = {}) {
-  const query = new URLSearchParams(params);
-  const res = await fetch(`${VOTE_PROJECTS_API}?${query}`, { credentials: 'same-origin' });
-  const payload = await res.json().catch(() => null);
-  if (!payload) throw new Error('活动数据解析失败');
-  if (!payload.success) throw new Error(payload.message || payload.error?.message || '活动数据加载失败');
-  return payload;
-}
 
 async function messagesApi(action, params = {}) {
   const query = new URLSearchParams({ action, ...Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')) });
@@ -1114,7 +1104,7 @@ function FollowListModal({ username, type, viewer, onClose, onOpenUser }) {
           <div className="pt-follow-list">
             {users.map((u) => (
               <div key={u.id} className="pt-side-user pt-follow-row">
-                <button type="button" className="pt-side-user-main" onClick={() => { onClose(); onOpenUser && onOpenUser(u.username); }}>
+                <button type="button" className="pt-side-user-main" data-button-shape="keep" onClick={() => { onClose(); onOpenUser && onOpenUser(u.username); }}>
                   <Avatar src={u.avatar_url} name={u.nickname} size={44} />
                   <span className="pt-side-user-text">
                     <span className="pt-name">{u.nickname}</span>
@@ -1341,7 +1331,7 @@ function SearchPage({ query, viewer, navigate, onOpenUser }) {
                 <div className="pt-search-users">
                   {users.map((u) => (
                     <div key={u.id} className="pt-side-user pt-search-user">
-                      <button type="button" className="pt-side-user-main" onClick={() => onOpenUser && onOpenUser(u.username)}>
+                      <button type="button" className="pt-side-user-main" data-button-shape="keep" onClick={() => onOpenUser && onOpenUser(u.username)}>
                         <Avatar src={u.avatar_url} name={u.nickname} size={44} />
                         <span className="pt-side-user-text">
                           <span className="pt-name">{u.nickname}</span>
@@ -1400,24 +1390,6 @@ function SearchPage({ query, viewer, navigate, onOpenUser }) {
 
 const ACTIVITY_CARDS = [
   {
-    key: 'moe',
-    eyebrow: '年度评选',
-    title: '萌战',
-    description: '为喜欢的角色投票，见证年度萌王诞生。',
-    href: '/moe/index.html',
-    className: 'is-moe',
-    icon: PATHS.trophy,
-  },
-  {
-    key: 'twelve',
-    eyebrow: '作品评选',
-    title: '十二器',
-    description: '发现和推荐优秀的视觉小说作品。',
-    href: '/twelve/index.html',
-    className: 'is-twelve',
-    icon: PATHS.star,
-  },
-  {
     key: 'spy',
     eyebrow: '互动游戏',
     title: '谁是卧底',
@@ -1474,123 +1446,59 @@ const ACTIVITY_CARDS = [
   },
 ];
 
-function activityStatusLabel(status) {
-  return ({ running: '进行中', draft: '草稿', suspended: '已暂停', archived: '已归档', completed: '已结束' }[status] || status || '活动');
+function NewContestActivities() {
+  const [events,setEvents]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[reload,setReload]=useState(0);
+  useEffect(()=>{const controller=new AbortController();setLoading(true);setError('');
+    fetch('/api/contests/v1/events',{signal:controller.signal,credentials:'same-origin'})
+      .then(async r=>{const data=await r.json();if(!r.ok||!data.success||!Array.isArray(data.data))throw Error('活动暂时无法加载');return data.data})
+      .then(rows=>{if(!controller.signal.aborted)setEvents(rows)})
+      .catch(e=>{if(!controller.signal.aborted)setError('活动暂时无法加载。')})
+      .finally(()=>{if(!controller.signal.aborted)setLoading(false)});
+    return()=>controller.abort();
+  },[reload]);
+  return <section className="pt-activity-section pt-contest-section" aria-labelledby="contest-section-title">
+    <div className="pt-activity-section-head"><h2 id="contest-section-title">赛事活动</h2><button className="pt-contest-refresh" disabled={loading} onClick={()=>setReload(n=>n+1)}>刷新</button></div>
+    <div className="pt-activity-grid pt-contest-types">{[['moe','萌战','角色评选'],['twelve','十二器','作品评选']].map(([type,title,description])=><a className="pt-activity-card" href={'/contests/?type='+type} key={type}><span className="pt-activity-card-copy"><strong>{title}</strong><span>{description}</span></span></a>)}</div>
+    {loading&&<p className="pt-contest-state" role="status">正在加载活动</p>}
+    {error&&<div className="pt-contest-state" role="alert">{error}<button onClick={()=>setReload(n=>n+1)}>重试</button></div>}
+    {!loading&&!error&&!events.length&&<p className="pt-contest-state">暂无已发布活动</p>}
+    {!!events.length&&<div className="pt-activity-grid">{events.map(e=><a className="pt-activity-card" href={'/contests/'+encodeURIComponent(e.slug)+'/'} key={e.id}><span className="pt-activity-card-copy"><small>{e.type==='moe'?'萌战':'十二器'}</small><strong>{e.title}</strong><span>{e.club_name}</span><span>{e.status==='completed'?'已结束':e.status==='paused'?'已暂停':'进行中'}</span></span></a>)}</div>}
+  </section>;
 }
 
-function activityDate(value) {
-  if (!value) return '';
-  const date = new Date(String(value).replace(' ', 'T'));
-  if (Number.isNaN(date.getTime())) return String(value);
-  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
-}
-
-function ActivityPage({ navigate, refreshKey = 0 }) {
-  const [state, setState] = useState({ loading: true, error: '', projects: [] });
-
-  const load = useCallback(() => {
-    let cancelled = false;
-    setState((prev) => ({ ...prev, loading: true, error: '' }));
-    Promise.all([
-      voteProjectsGet({ action: 'list', project_type: 'moe' }),
-      voteProjectsGet({ action: 'list', project_type: 'twelve' }),
-    ]).then(([moe, twelve]) => {
-      if (cancelled) return;
-      const projects = [
-        ...(Array.isArray(moe.data) ? moe.data : []),
-        ...(Array.isArray(twelve.data) ? twelve.data : []),
-      ].sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')) || Number(b.id || 0) - Number(a.id || 0));
-      setState({ loading: false, error: '', projects });
-    }).catch((error) => {
-      if (!cancelled) setState({ loading: false, error: error.message || '活动数据加载失败', projects: [] });
-    });
-    return () => { cancelled = true; };
-  }, [refreshKey]);
-
-  useEffect(() => load(), [load]);
-
-  const running = state.projects.filter((project) => project.status === 'running');
-  const renderProject = (project) => {
-    const typeLabel = project.project_type === 'moe' ? '萌战' : '十二器';
-    const currentStage = project.current_stage;
-    return (
-      <a className="pt-activity-live-item" href={project.project_type === 'moe' ? '/moe/index.html' : '/twelve/index.html'} key={`${project.project_type}-${project.id}`}>
-        <span className={`pt-activity-live-mark ${project.project_type === 'moe' ? 'is-moe' : 'is-twelve'}`} aria-hidden="true"><Icon path={project.project_type === 'moe' ? PATHS.trophy : PATHS.star} size={17} /></span>
-        <span className="pt-activity-live-copy">
-          <strong>{project.title || typeLabel}</strong>
-          <span>{typeLabel}{currentStage?.title ? ` · ${currentStage.title}` : ''}{project.year_label ? ` · ${project.year_label}` : ''}</span>
-        </span>
-        <span className="pt-activity-live-meta">{currentStage?.ends_at ? `至 ${activityDate(currentStage.ends_at)}` : '查看活动'}<Icon path={PATHS.link} size={15} /></span>
-      </a>
-    );
-  };
-
+function ActivityPage({ navigate }) {
   return (
     <div className="pt-page pt-activity-page">
       <section className="pt-activity-hero">
         <div className="pt-activity-hero-copy">
           <span className="pt-activity-kicker">VNFEST / SPACE</span>
           <h1>活动</h1>
-          <p>同好会企划、赛事评选与互动玩法，从这里开始。</p>
-        </div>
-        <div className="pt-activity-stats" aria-label="活动统计">
-          <div><strong>{state.loading ? '—' : state.projects.length}</strong><span>活动总数</span></div>
-          <div><strong>{state.loading ? '—' : running.length}</strong><span>进行中</span></div>
+          <p>同好会企划与互动玩法，从这里开始。</p>
         </div>
       </section>
 
-      {state.error && (
-        <section className="pt-activity-state pt-activity-error" role="alert">
-          <strong>活动暂时无法加载</strong>
-          <span>{state.error}</span>
-          <button type="button" className="pt-btn pt-btn-primary pt-btn-sm" onClick={load}>重试</button>
-        </section>
-      )}
-
-      {!state.error && (
-        <>
-          <section className="pt-activity-section pt-activity-live-section">
-            <div className="pt-activity-section-head">
-              <div><span className="pt-activity-section-kicker">LIVE NOW</span><h2>正在进行</h2></div>
-              <span className="pt-activity-count">{state.loading ? '加载中…' : `${running.length} 项`}</span>
-            </div>
-            {state.loading ? (
-              <div className="pt-activity-live-list"><div className="pt-activity-skeleton" /><div className="pt-activity-skeleton" /></div>
-            ) : running.length ? (
-              <div className="pt-activity-live-list">{running.map(renderProject)}</div>
-            ) : (
-              <div className="pt-activity-empty">暂时没有进行中的活动，去看看下面的活动一览吧。</div>
-            )}
-          </section>
-
-          <section className="pt-activity-section">
-            <div className="pt-activity-section-head">
-              <div><span className="pt-activity-section-kicker">EXPLORE</span><h2>活动一览</h2></div>
-              <span className="pt-activity-count">{ACTIVITY_CARDS.length} 个入口</span>
-            </div>
-            <div className="pt-activity-grid">
-              {ACTIVITY_CARDS.map((card) => (
-                <a
-                  className={`pt-activity-card ${card.className}`}
-                  href={card.href}
-                  key={card.key}
-                  target={card.external ? '_blank' : undefined}
-                  rel={card.external ? 'noreferrer' : undefined}
-                >
-                  <span className="pt-activity-card-icon"><Icon path={card.icon} size={21} /></span>
-                  <span className="pt-activity-card-copy"><small>{card.eyebrow}</small><strong>{card.title}</strong><span>{card.description}</span></span>
-                  <Icon path={PATHS.link} size={16} className="pt-activity-card-arrow" />
-                </a>
-              ))}
-            </div>
-          </section>
-
-          <section className="pt-activity-footer-card">
-            <div><strong>有新的活动想法？</strong><span>负责人可以在后台创建并管理萌战与十二器活动。</span></div>
-            <a className="pt-btn pt-btn-primary pt-btn-sm" href="/admin/club_manager.html?tab=vote_projects">负责人管理</a>
-          </section>
-        </>
-      )}
+      <NewContestActivities />
+      <section className="pt-activity-section">
+        <div className="pt-activity-section-head">
+          <div><span className="pt-activity-section-kicker">EXPLORE</span><h2>活动一览</h2></div>
+          <span className="pt-activity-count">{ACTIVITY_CARDS.length} 个入口</span>
+        </div>
+        <div className="pt-activity-grid">
+          {ACTIVITY_CARDS.map((card) => (
+            <a
+              className={`pt-activity-card ${card.className}`}
+              href={card.href}
+              key={card.key}
+              target={card.external ? '_blank' : undefined}
+              rel={card.external ? 'noreferrer' : undefined}
+            >
+              <span className="pt-activity-card-icon"><Icon path={card.icon} size={21} /></span>
+              <span className="pt-activity-card-copy"><small>{card.eyebrow}</small><strong>{card.title}</strong><span>{card.description}</span></span>
+              <Icon path={PATHS.link} size={16} className="pt-activity-card-arrow" />
+            </a>
+          ))}
+        </div>
+      </section>
       <button type="button" className="pt-activity-back" onClick={() => navigate('/column/')}><Icon path={PATHS.back} size={15} />返回动态</button>
     </div>
   );
@@ -1619,6 +1527,7 @@ function LeftNav({ user, route, navigate, onCompose, dmUnread = 0 }) {
               key={item.key}
               type="button"
               className={`pt-nav-item ${route === item.key ? 'is-active' : ''}`}
+              data-button-shape="keep"
               onClick={() => navigate(item.path)}
             >
               <span className="pt-nav-icon-wrap">
@@ -1719,7 +1628,7 @@ function RightSidebar({ user, navigate, onOpenUser }) {
           <div className="pt-side-clubs">
             {suggested.map((u) => (
               <div key={u.id} className="pt-side-user">
-                <button type="button" className="pt-side-user-main" onClick={() => onOpenUser && onOpenUser(u.username)}>
+                <button type="button" className="pt-side-user-main" data-button-shape="keep" onClick={() => onOpenUser && onOpenUser(u.username)}>
                   <Avatar src={u.avatar_url} name={u.nickname} size={36} />
                   <span className="pt-side-user-text">
                     <span className="pt-name">{u.nickname}</span>

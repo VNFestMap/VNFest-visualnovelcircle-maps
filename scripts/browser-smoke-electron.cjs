@@ -22,13 +22,8 @@ const defaultPages = [
   '/star_map.html',
   '/wiki/index.html',
 ];
-const moePages = [
-  '/moe/index.html',
-  '/moe/contest.html?id=999999',
-  '/moe/bracket.html?project_id=999999',
-];
 const pageFilter = (process.env.SMOKE_PAGES || '').split(',').map((item) => item.trim()).filter(Boolean);
-const pages = args.has('--moe') ? moePages : (pageFilter.length ? pageFilter : defaultPages);
+const pages = pageFilter.length ? pageFilter : defaultPages;
 
 app.on('window-all-closed', (event) => {
   event.preventDefault();

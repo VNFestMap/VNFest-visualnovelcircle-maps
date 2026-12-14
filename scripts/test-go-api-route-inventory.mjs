@@ -15,8 +15,8 @@ const missing = phpRoutes.filter((route) => !goSet.has(route));
 if (missing.length) {
   throw new Error(`Go route inventory is missing: ${missing.join(', ')}`);
 }
-if (phpRoutes.length !== 87) {
-  throw new Error(`Expected the current API baseline to contain 87 files, found ${phpRoutes.length}`);
+if (phpRoutes.length !== 72) {
+  throw new Error(`Expected the current API baseline to contain 72 files, found ${phpRoutes.length}`);
 }
 for (const route of ['/api/health.php', '/api/test.php', '/api/auth.php', '/api/galonly.php']) {
   if (!goSet.has(route)) throw new Error(`critical Go route is missing: ${route}`);

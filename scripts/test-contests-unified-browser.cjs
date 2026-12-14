@@ -1,0 +1,32 @@
+const {app,BrowserWindow,session}=require('electron'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const base='http://127.0.0.1:18091',out=path.resolve('.local/contest-acceptance'),wait=ms=>new Promise(r=>setTimeout(r,ms));
+app.setPath('userData',path.resolve('.local/contest-unified-browser'));
+class Client{
+ constructor(){this.jar=new Map()}
+ async req(p,b){const r=await fetch(base+p,{method:b===undefined?'GET':'POST',headers:{Origin:base,'Content-Type':'application/json',Cookie:[...this.jar].map(([k,v])=>k+'='+v).join('; '),'X-Contest-CSRF':this.csrf||''},body:b===undefined?undefined:JSON.stringify(b)});for(const c of r.headers.getSetCookie()){const[k,v]=c.split(';')[0].split('=');this.jar.set(k,v)}const d=await r.json();assert(r.ok&&d.success!==false,JSON.stringify(d));return d.data??d}
+ api(p,b){return this.req('/api/contests/v1/'+p,b)}async boot(){this.csrf=(await this.api('bootstrap')).csrf;return this}
+}
+app.whenReady().then(async()=>{
+ const w=new BrowserWindow({show:false,width:1440,height:1000,webPreferences:{sandbox:true,offscreen:true,backgroundThrottling:false}}),js=s=>w.webContents.executeJavaScript(s,true),measurements=[],errors=[];
+ w.webContents.on('console-message',(_e,l,m)=>{if(l===3&&!m.startsWith('Failed to load resource:'))errors.push(m)});
+ async function until(s){for(let i=0;i<150;i++){if(await js(s))return;await wait(100)}throw Error(s)}
+ async function view(p,selector='.contest-participation'){await w.loadURL(base+p);await until(`!!document.querySelector(${JSON.stringify(selector)})`);await wait(500)}
+ async function shot(n){await wait(400);fs.writeFileSync(path.join(out,n+'.png'),(await w.webContents.capturePage()).toPNG())}
+ try{
+ const manager=await new Client().boot();await manager.req('/api/auth.php?action=login_local',{username:'contest-preview',password:'preview-local-2026'});await manager.boot();
+ let e=await manager.api('events',{club_id:1,country:'china',title:'萌战角色评选',type:'moe',description:'',rules:{mode:'votes',identity:'anonymous',count:4,max_select:3,nomination_limit:5,visibility:'round_end',members_only:false},round_seconds:86400,deadline:Math.floor(Date.now()/1000)+86400});
+ const all=await manager.api('events');let source;
+ for(const x of all.filter(x=>x.type==='moe')){const d=await manager.api('events/'+x.id);source=d.entries.find(x=>x.sources?.length);if(source)break}
+ for(const entry of [source?{title:source.title,sources:source.sources}:{title:'鸣濑白羽',sources:[]},...['古河渚','坂上智代','藤林杏'].map(title=>({title,sources:[]}))])e=await manager.api('events/'+e.id+'/entries',{version:e.version,entry});
+ e=await manager.api('events/'+e.id+'/publish',{version:e.version});
+ async function advance(){e=await manager.api('events/'+e.id+'/manage');e=await manager.api('events/'+e.id+'/deadline',{version:e.version,deadline:Math.floor(Date.now()/1000)+2,reason:'调整截止时间'});await wait(2300);e=await manager.api('events/'+e.id+'/confirm',{version:e.version});e=await manager.api('events/'+e.id+'/open',{version:e.version})}
+ await advance();await view('/contests/'+e.slug+'/');await js("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='确认参与').click()");await until("document.querySelector('.snackbar')?.innerText.includes('可以参与')");await js("document.querySelector('.ballot-actions button').click();document.querySelector('.sticky button').click()");await until("document.querySelector('.snackbar')?.innerText.includes('提交已确认')");await advance();await view('/contests/'+e.slug+'/');
+ for(const width of [1440,1080,768,390]){w.setContentSize(width,1000);await wait(400);const m=await js("(()=>{const cards=[...document.querySelectorAll('.duel .ballot-item')];return {width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth+1,columns:getComputedStyle(document.querySelector('.duel')).gridTemplateColumns.split(' ').length,bottoms:cards.map(c=>c.querySelector('.ballot-actions').getBoundingClientRect().bottom),coverHeight:cards[0].querySelector('.entry-media').getBoundingClientRect().height,labels:document.querySelector('.chapter-facts').innerText}})()");assert(!m.overflow);assert.equal(m.columns,2);assert(Math.abs(m.bottoms[0]-m.bottoms[1])<=1);assert(m.labels.includes('名角色')&&m.labels.includes('一对一淘汰'));measurements.push(m);await shot('unified-moe-'+width)}
+ await js("document.querySelector('.ballot-actions button').click()");for(let i=0;i<20;i++){await js("document.querySelector('#phase-overview').click();document.querySelector('#phase-voting').click()");await wait(35)}await wait(500);assert.equal(await js("document.querySelectorAll('.ballot-item.selected').length"),1);assert(await js("document.querySelectorAll('.match-ballot')[0].querySelectorAll('.selected').length===1"));await js("document.querySelector('.match-submit button').click()");await until("document.querySelector('.snackbar')?.innerText.includes('提交已确认')");
+ w.setContentSize(1440,1000);await view('/contests/dbc7fd646398c200b13f49d4b561f2b5/');const palette=await js("getComputedStyle(document.documentElement).getPropertyValue('--surface')");
+ await view('/contests/'+e.slug+'/');assert.equal(await js("getComputedStyle(document.documentElement).getPropertyValue('--surface')"),palette);
+ for(const[name,value]of manager.jar)await session.defaultSession.cookies.set({url:base,name,value});await view('/admin/contests/moe.html?club_id=1&country=china&event='+e.id,'.editor');await js("document.querySelector('#manage-entries').click()");await wait(350);assert(await js("!!document.querySelector('.contest-refined .manager-chibi')"));assert(await js("getComputedStyle(document.querySelector('.entries')).gridTemplateColumns.split(' ').length>=2"));await shot('unified-moe-manager-1440');
+ w.setContentSize(390,1000);await wait(350);assert(await js('document.documentElement.scrollWidth<=innerWidth+1'));await shot('unified-moe-manager-390');
+ assert.equal(errors.length,0,errors.join('\n'));fs.writeFileSync(path.join(out,'unified-result.json'),JSON.stringify({status:'passed',moe:e.slug,measurements,checks:['shared-palette','chapter-correct-labels','duel-two-columns','aligned-buttons','compact-management','20-switches-keep-draft','real-qualify-and-duel-vote','responsive-no-overflow'],consoleErrors:errors},null,2));console.log('PASS unified contest UI; moe '+e.slug);app.quit();
+ }catch(e){console.error(e);console.error(await js('document.body.innerText').catch(()=>''));app.exit(1)}
+});

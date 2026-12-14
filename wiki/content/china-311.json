@@ -1,0 +1,53 @@
+{
+    "avatar": {
+        "alt": "4345B8B171307F32D961FD45E82E08C4",
+        "caption": "",
+        "position": "top",
+        "url": "https://free.picui.cn/free/19469/2026/09/17/6aabc56413534.png"
+    },
+    "club_key": "china-311",
+    "i18n": {
+        "ja": {
+            "sections": null,
+            "summary": "",
+            "title": ""
+        }
+    },
+    "images": [
+        {
+            "align": "center",
+            "alt": "4345B8B171307F32D961FD45E82E08C4",
+            "aspect_ratio": "16/10",
+            "caption": "",
+            "fit": "cover",
+            "url": "https://free.picui.cn/free/19469/2026/09/17/6aabc56413534.png",
+            "width_percent": 100
+        }
+    ],
+    "infobox": {
+        "地区": "山东",
+        "学校": "山东建筑大学",
+        "状态": "未认证",
+        "类型": "高校同好会"
+    },
+    "references": [],
+    "sections": [
+        {
+            "blocks": [
+                {
+                    "note": "",
+                    "text": "本页面用于整理该同好会的公开资料、发展历史、活动记录和对外链接。",
+                    "type": "paragraph"
+                }
+            ],
+            "body": [
+                "本页面用于整理该同好会的公开资料、发展历史、活动记录和对外链接。"
+            ],
+            "heading": "概要",
+            "level": 2
+        }
+    ],
+    "summary": "山东建筑大学（沙建）gal同好会 是登记在 Galgame 同好会地图中的高校同好会之一。",
+    "title": "山东建筑大学（沙建）gal同好会",
+    "updated_at": "2026-09-17"
+}

@@ -180,3 +180,28 @@ data/posts-migration-backups/
 !js/vendor/
 !js/vendor/qrcode.min.js
 !js/vendor/qrcode.LICENSE.txt
+
+# Isolated contest development runtime
+.local/
+contest-app/.astro/
+contest-app/dist/
+
+# Local tooling, work logs and deployment snapshots
+/.codex*
+/_codex*
+/.agents/
+/.opensquilla*/
+/DAILY_HANDOFF.md
+/RELEASE_AUDIT_*.md
+/contest-app/*-RELEASE-*.md
+/contest-app/ACCEPTANCE.md
+/contest-app/RELEASE.md
+/contest-app/SCALE-COMPATIBILITY.md
+/contest-app/TWELVE-DESIGN.md
+/scripts/package-contests-candidate.py
+/scripts/normalize-contest-preview.py
+/scripts/deploy-site-header-remote.sh
+/tools/GalgameTool/assets/chibi/*.png
+*.bak
+*.orig
+*.rej

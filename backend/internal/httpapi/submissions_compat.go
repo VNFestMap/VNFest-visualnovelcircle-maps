@@ -9,54 +9,6 @@ import (
 	"time"
 )
 
-func (s *Server) submit(w http.ResponseWriter, r *http.Request) {
-	s.submissionHeaders(w, "GET, POST, PUT, OPTIONS")
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-	if r.Method == http.MethodGet && r.URL.Query().Get("action") == "read" {
-		if !s.requireAdmin(w, r) {
-			return
-		}
-		data, _ := s.readSubmissionArray(r, "submissions.json")
-		writeJSON(w, data)
-		return
-	}
-	if r.Method == http.MethodPut && r.URL.Query().Get("action") == "save" {
-		s.saveSubmission(w, r, "submissions.json")
-		return
-	}
-	if r.Method != http.MethodPost {
-		writeJSONStatus(w, http.StatusMethodNotAllowed, map[string]any{"success": false, "message": "不支持的请求方法"})
-		return
-	}
-	userID, role := s.optionalSessionUser(r)
-	if userID == nil {
-		writeJSONStatus(w, http.StatusUnauthorized, map[string]any{"success": false, "message": "请先登录"})
-		return
-	}
-	input := voteReadJSON(r)
-	if len(input) == 0 {
-		writeJSON(w, map[string]any{"success": false, "message": "无效的数据"})
-		return
-	}
-	input["id"] = s.nextSubmissionID(r, "submissions.json")
-	input["status"] = "pending"
-	input["submitted_at"] = time.Now().Format("2006-01-02 15:04:05")
-	input["user_id"] = *userID
-	input["applicant_role"] = normalizeApplicantRole(stringValue(firstValue(input, "applicant_role", "role")))
-	input["submitter_username"], input["submitter_nickname"] = s.submissionUserNames(r, *userID)
-	_ = role
-	items, _ := s.readSubmissionArray(r, "submissions.json")
-	items = append(items, input)
-	if err := s.writeSubmissionArray(r, "submissions.json", items); err != nil {
-		writeJSON(w, map[string]any{"success": false, "message": "保存失败，请检查文件权限"})
-		return
-	}
-	writeJSON(w, map[string]any{"success": true, "message": "提交成功", "id": input["id"]})
-}
-
 func (s *Server) submitEvent(w http.ResponseWriter, r *http.Request) {
 	s.submissionHeaders(w, "GET, POST, PUT, OPTIONS")
 	if r.Method == http.MethodOptions {
@@ -147,6 +99,8 @@ func (s *Server) toggleVisibility(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"success": false, "message": "仅支持 POST 请求"})
 		return
 	}
+	s.jsonMu.Lock()
+	defer s.jsonMu.Unlock()
 	userID, role := s.optionalSessionUser(r)
 	if userID == nil {
 		writeJSONStatus(w, http.StatusUnauthorized, map[string]any{"success": false, "message": "请先登录"})

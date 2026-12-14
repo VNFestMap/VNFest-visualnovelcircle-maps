@@ -1,0 +1,40 @@
+.submit-buttons > .annual-awards-entry {
+  min-height: 40px;
+  border: 1px solid #bd9bdb;
+  border-radius: 999px;
+  background:
+    linear-gradient(112deg, transparent 42%, #ffffff90 50%, transparent 58%) 100% 0 / 260% 100% no-repeat,
+    linear-gradient(115deg, #eee4ff, #f7e5f2 54%, #e2e6ff);
+  color: #482362;
+  font-weight: 700;
+  box-shadow: 0 2px 9px #8c57ac29;
+  animation: annual-awards-shimmer 4.5s ease-in-out 2;
+}
+
+.submit-buttons > .annual-awards-entry::after {
+  content: none;
+}
+
+.submit-buttons > .annual-awards-entry:hover,
+.submit-buttons > .annual-awards-entry:focus-visible {
+  border-color: #956ab9;
+  color: #482362;
+  box-shadow: 0 2px 12px #8c57ac50;
+}
+
+.submit-buttons > .annual-awards-entry:focus-visible {
+  outline: 2px solid #8653ab;
+  outline-offset: 2px;
+}
+
+@keyframes annual-awards-shimmer {
+  0%, 16% { background-position: 100% 0, 0 0; }
+  62%, 100% { background-position: 0 0, 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .submit-buttons > .annual-awards-entry {
+    animation: none;
+    transition: none;
+  }
+}

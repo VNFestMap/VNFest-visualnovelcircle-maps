@@ -1,0 +1,54 @@
+/* Style the management controls in the currently published detail component. */
+#clubDetailModal .cd-card--manage .cd-manage > .cd-button {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--cd-line);
+  border-radius: 10px !important;
+  background: var(--cd-surface);
+  color: var(--cd-text);
+}
+
+#clubDetailModal .cd-card--manage .cd-manage > .cd-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--cd-red) 6%, var(--cd-surface));
+}
+
+#clubDetailModal .cd-card--manage :focus-visible {
+  outline: 2px solid var(--cd-red);
+  outline-offset: 3px;
+}
+
+#clubDetailModal .cd-card--manage .cd-danger {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--cd-line);
+}
+
+#clubDetailModal .cd-card--manage .cd-danger > .cd-text-button {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+  padding: 8px 10px;
+  border: 1px solid var(--cd-line);
+  border-radius: 10px !important;
+  background: var(--cd-surface);
+  color: var(--cd-text);
+  text-align: center;
+  text-decoration: none;
+}
+
+#clubDetailModal .cd-card--manage .cd-danger > .cd-text-button:last-child {
+  border-color: color-mix(in srgb, var(--cd-red) 35%, var(--cd-line));
+  background: color-mix(in srgb, var(--cd-red) 6%, var(--cd-surface));
+  color: var(--cd-red);
+}
+
+#clubDetailModal .cd-card--manage .cd-danger > .cd-text-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--cd-red) 12%, var(--cd-surface));
+}
+
+#clubDetailModal .cd-card--manage .cd-danger > .cd-text-button:only-child {
+  grid-column: 1 / -1;
+}

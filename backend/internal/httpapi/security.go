@@ -45,7 +45,7 @@ func publicStaticPath(clean string) bool {
 	}
 	first := strings.Split(strings.TrimPrefix(clean, "/"), "/")[0]
 	switch first {
-	case "backend", "scripts", "deploy", "exports", "docs", "includes", "vendor", "node_modules":
+	case "contest-app", "backend", "scripts", "deploy", "exports", "docs", "includes", "vendor", "node_modules":
 		return false
 	}
 	base := strings.ToLower(filepath.Base(clean))

@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://www.map.vnfest.top"><img alt="Website" src="https://img.shields.io/badge/🌐_Visit-map.vnfest.top-2ecc71?style=flat-square"></a>
-  <img alt="Version" src="https://img.shields.io/badge/version-2.4.0-2ecc71?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.6.0-2ecc71?style=flat-square">
   <img alt="Go" src="https://img.shields.io/badge/Go-1.26-00ADD8?style=flat-square&logo=go&logoColor=white">
   <img alt="React" src="https://img.shields.io/badge/React-18-61dafb?style=flat-square&logo=react&logoColor=white">
   <img alt="D3.js" src="https://img.shields.io/badge/D3.js-7.9-f9a03c?style=flat-square&logo=d3.js&logoColor=white">
@@ -35,6 +35,10 @@ Discover circles → View details → Apply to join → Participate in events �
 > No registration required — enter guest mode to browse the map and circle information.
 
 ---
+
+## v2.6.0 release notes
+
+[Version 2.6.0](RELEASE_NOTES_2.6.0.md) updates the map, circle profiles, Wiki publishing, submissions and account linking. It also introduces the contest platform, feedback letters and annual Galgame awards tools.
 
 ## v2.4.0 release notes
 

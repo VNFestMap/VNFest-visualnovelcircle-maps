@@ -169,11 +169,12 @@ func TestMultiDeviceResetAndDeactivation(t *testing.T) {
 	payload := `{"username":"reader","password":"multi-device-password"}`
 	a := multiCookie(t, multiRequest(s, "login_local", payload, nil))
 	b := multiCookie(t, multiRequest(s, "login_local", payload, nil))
-	rows := []authCodeRow{{UserID: 1, Email: "reader@example.com", Code: "123456", ExpiresAt: time.Now().Add(time.Minute).Unix()}}
-	if err := s.files.WriteJSONAtomic(context.Background(), "password_reset_codes.json", rows); err != nil {
+	reqCode := httptest.NewRequest(http.MethodPost, "http://test/api/auth.php", nil)
+	code, _, err := s.issueSecurityCode(reqCode, "reset", "reader@example.com", 1)
+	if err != nil {
 		t.Fatal(err)
 	}
-	reset := multiRequest(s, "reset_password", `{"email":"reader@example.com","code":"123456","new_password":"new-device-password"}`, nil)
+	reset := multiRequest(s, "reset_password", `{"email":"reader@example.com","code":"`+code+`","new_password":"new-device-password"}`, nil)
 	if !strings.Contains(reset.Body.String(), `"success":true`) {
 		t.Fatal(reset.Body.String())
 	}

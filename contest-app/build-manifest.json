@@ -1,0 +1,10 @@
+{
+  "entries": [
+    "admin/contests/index.html",
+    "admin/contests/moe.html",
+    "admin/contests/twelve.html",
+    "contests/index.html"
+  ],
+  "assets": "contest-assets",
+  "shirone": "5c6a4195c6f8e8346194b1eef28da126c8cdff18"
+}

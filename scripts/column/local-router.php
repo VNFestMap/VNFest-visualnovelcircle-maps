@@ -109,33 +109,6 @@ if ($requestPath === '/api/messages.php') {
     ]], JSON_UNESCAPED_UNICODE);
     return true;
 }
-if ($requestPath === '/api/vote_projects.php') {
-    header('Content-Type: application/json; charset=utf-8');
-    $type = (string)($_GET['project_type'] ?? '');
-    $rows = [
-        [
-            'id' => 101,
-            'project_type' => 'moe',
-            'title' => '2026 年度萌战',
-            'year_label' => '2026',
-            'status' => 'running',
-            'updated_at' => '2026-09-14 12:00:00',
-            'current_stage' => ['title' => '海选', 'status' => 'open', 'ends_at' => '2026-09-30 23:59:59'],
-        ],
-        [
-            'id' => 102,
-            'project_type' => 'twelve',
-            'title' => '2026 年度视觉小说十二器',
-            'year_label' => '2026',
-            'status' => 'completed',
-            'updated_at' => '2026-09-12 12:00:00',
-            'current_stage' => null,
-        ],
-    ];
-    if ($type !== '') $rows = array_values(array_filter($rows, static fn ($row) => $row['project_type'] === $type));
-    echo json_encode(['success' => true, 'data' => $rows, 'total' => count($rows), 'limit' => 100], JSON_UNESCAPED_UNICODE);
-    return true;
-}
 if (preg_match('#^/column(?:/(?:post|search|messages|user|my|admin)(?:/.*)?|/?)$#', $requestPath)) {
     require __DIR__ . '/../../column/index.html';
     return true;

@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="UTF-8">
@@ -15,9 +15,14 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link rel="stylesheet" href="./galgame-tool.css?v=20260903-mobile-shell3">
     <link rel="stylesheet" href="./meme-tool.css?v=20260903-meme-v6">
-    <link rel="stylesheet" href="./tier-tool.css?v=20260912-tier-v3">
+    <link rel="stylesheet" href="./tier-tool.css?v=20261119-four-styles">
+    <link rel="stylesheet" id="awardsStyles" href="./awards-tool.css?v=20261119-pill-crop">
+    <link rel="stylesheet" href="./floating-pool.css?v=20261119-pill-crop">
 <script defer src="../../js/analytics.js?v=20260905-analytics"></script>
   <link rel="stylesheet" href="../../css/button-shapes.css?v=20261002-pill-v1">
+  <link rel="stylesheet" href="./workspace-layout.css?v=20261119-mobile-layout2">
+  <script defer src="../../js/vnfest-logo.js?v=20261025-geometric"></script>
+  <script defer src="./workspace-layout.js?v=20261119-mobile-layout2"></script>
 </head>
 <body class="meme-page tier-page" data-page-name="自助工具">
 
@@ -26,14 +31,14 @@
 <!-- Shared VNFest top-level header -->
 <header class="vn-topbar" data-page-header>
   <div class="vn-topbar-leading">
-    <a class="vn-topbar-brand" href="../../index.html?guest=1" aria-label="返回地图">
-      <span class="vn-topbar-name">VNFest</span>
+    <a class="vn-topbar-brand" href="../../index.html?guest=1" aria-label="返回 VNFest 地图">
+      <span class="tool-brand-mark" aria-hidden="true"></span>
       <span class="vn-topbar-divider" aria-hidden="true"></span>
       <span class="vn-topbar-sub">自助工具</span>
     </a>
   </div>
   <nav class="vn-topbar-actions" aria-label="页面导航">
-    <a class="vn-topbar-action" href="../../column/?tab=activity">活动中心</a>
+    <a class="vn-topbar-action" href="../../club_square.html">活动中心</a>
     <a class="vn-topbar-action" href="../../index.html?guest=1">返回地图</a>
     <a class="vn-topbar-action" href="../../user.html">用户中心</a>
     <button class="vn-topbar-action is-icon" id="themeToggle" type="button" title="切换主题" aria-label="切换明亮/暗色模式" onclick="toggleTheme(event)">
@@ -49,24 +54,23 @@
     <aside class="tool-sidebar meme-tool-sidebar" id="memeToolSidebar" aria-label="自助工具菜单">
       <div class="meme-tool-sidebar-head">
         <span class="tool-sidebar-label">自助工具</span>
-        <button class="meme-tool-menu-toggle" id="memeToolMenuToggle" type="button" aria-expanded="false" aria-controls="memeToolNav">菜单</button>
       </div>
       <nav class="meme-tool-nav" id="memeToolNav" aria-label="自助工具页面">
-      <button class="tool-nav-item is-active" type="button" data-tool-view="resume" aria-current="page" onclick="window.switchToolView(this.dataset.toolView, true); document.getElementById('memeToolSidebar')?.classList.remove('is-open');">
+      <button class="tool-nav-item is-active" type="button" data-tool-view="resume" aria-current="page" onclick="window.switchToolView(this.dataset.toolView, true);">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v19H7.5A2.5 2.5 0 0 0 5 23V4.5Z"/><path d="M5 4.5V19a2 2 0 0 0 2 2h12M9 6h6M9 10h6M9 14h4"/></svg>
         <span>履历书</span>
       </button>
-      <button class="tool-nav-item" type="button" data-tool-view="meme" onclick="window.switchToolView(this.dataset.toolView, true); document.getElementById('memeToolSidebar')?.classList.remove('is-open');">
+      <button class="tool-nav-item" type="button" data-tool-view="meme" onclick="window.switchToolView(this.dataset.toolView, true);">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 15 2.5-3 2 2 2.5-3 2.5 4"/><circle cx="9" cy="8.5" r="1"/></svg>
         <span>MEME</span>
       </button>
-      <button class="tool-nav-item" type="button" data-tool-view="tier" onclick="window.switchToolView(this.dataset.toolView, true); document.getElementById('memeToolSidebar')?.classList.remove('is-open');">
+      <button class="tool-nav-item" type="button" data-tool-view="tier" onclick="window.switchToolView(this.dataset.toolView, true);">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h5.2v4H4zM4 13h5.2v4H4z"/><path d="M12 5.5h8M12 13h8M12 9.5h8M12 17h8" stroke-linecap="round"/></svg>
         <span>Tier 表</span>
       </button>
-      <button class="tool-nav-item mobile-tool-action" id="mobileBangumiImportAction" type="button" onclick="handleMobileBangumiImport()">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
-        <span>从 Bangumi 导入</span>
+      <button class="tool-nav-item" type="button" data-tool-view="awards" onclick="window.switchToolView(this.dataset.toolView, true);">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v6a4 4 0 0 1-8 0V3ZM8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 2v5m-4 3h8l-1-3H9l-1 3Z"/></svg>
+        <span>年度榜单</span>
       </button>
       </nav>
     </aside>
@@ -103,8 +107,11 @@
     </button>
     <div class="toolbar-spacer"></div>
     <button class="btn btn-primary" title="保存图片（长履历自动分割）" aria-label="保存图片，长履历自动分割" onclick="exportImage()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg> 保存图片</button>
-    <button class="btn btn-secondary" title="转发到同好会动态" onclick="shareResumeToPosts(this)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.2 0-2.4-.25-3.4-.7L4 21l1.7-4.3A8.5 8.5 0 1 1 21 11.5Z"/></svg> 转发到动态</button>
-    <button class="btn btn-danger" title="重置" onclick="resetAll()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+    <button class="btn btn-secondary tool-more-toggle" type="button" aria-expanded="false" aria-controls="resumeMore">更多</button>
+    <div class="tool-more-controls" id="resumeMore">
+      <button class="btn btn-secondary" title="转发到同好会动态" onclick="shareResumeToPosts(this)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.2 0-2.4-.25-3.4-.7L4 21l1.7-4.3A8.5 8.5 0 1 1 21 11.5Z"/></svg> 转发到动态</button>
+      <button class="btn btn-danger" title="重置" onclick="resetAll()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+    </div>
   </div>
 
   <div class="mobile-edit-actions">
@@ -149,22 +156,29 @@
         <button class="meme-switch is-active" id="memeShowPopup" type="button" aria-pressed="true">弹窗</button>
       </div>
       <div class="meme-toolbar-group meme-grid-controls" aria-label="调整网格">
-        <button class="meme-icon-control" id="memeColsDown" type="button" title="减少列数" aria-label="减少列数">−</button>
-        <button class="meme-grid-value" id="memeColsValue" type="button" title="点击切换自动或固定列数">6 列</button>
-        <button class="meme-icon-control" id="memeColsUp" type="button" title="增加列数" aria-label="增加列数">＋</button>
+        <div class="meme-grid-axis" role="group" aria-label="列数">
+          <button class="meme-icon-control" id="memeColsDown" type="button" title="减少列数" aria-label="减少列数">−</button>
+          <button class="meme-grid-value" id="memeColsValue" type="button" title="点击切换自动或固定列数">6 列</button>
+          <button class="meme-icon-control" id="memeColsUp" type="button" title="增加列数" aria-label="增加列数">＋</button>
+        </div>
         <span class="meme-grid-divider" aria-hidden="true"></span>
-        <button class="meme-icon-control" id="memeRowsDown" type="button" title="减少行数" aria-label="减少行数">−</button>
-        <span class="meme-grid-value" id="memeRowsValue">4 行</span>
-        <button class="meme-icon-control" id="memeRowsUp" type="button" title="增加行数" aria-label="增加行数">＋</button>
+        <div class="meme-grid-axis" role="group" aria-label="行数">
+          <button class="meme-icon-control" id="memeRowsDown" type="button" title="减少行数" aria-label="减少行数">−</button>
+          <span class="meme-grid-value" id="memeRowsValue">4 行</span>
+          <button class="meme-icon-control" id="memeRowsUp" type="button" title="增加行数" aria-label="增加行数">＋</button>
+        </div>
       </div>
       <div class="meme-toolbar-actions">
         <button class="meme-button meme-button-secondary" id="memeBangumiImport" type="button">从 Bangumi 导入</button>
-        <button class="meme-button meme-button-secondary meme-compact-action" id="memeFileExport" type="button" title="导入看板文件" aria-label="导入看板文件">文件</button>
-        <button class="meme-button meme-button-secondary meme-compact-action" id="memeCopyUrl" type="button" title="复制看板链接" aria-label="复制看板链接">链接</button>
-        <button class="meme-button meme-button-secondary meme-compact-action" id="memeShareX" type="button" title="分享到 X" aria-label="分享到 X">X</button>
-        <button class="meme-button meme-button-secondary" id="memeSharePosts" type="button" title="转发到同好会动态">转发到动态</button>
         <button class="meme-button meme-button-primary" id="memeSaveImage" type="button">保存图片</button>
-        <button class="meme-button meme-button-danger meme-compact-action" id="memeReset" type="button" title="重置看板" aria-label="重置看板">删</button>
+        <button class="btn btn-secondary tool-more-toggle" type="button" aria-expanded="false" aria-controls="memeMore">更多</button>
+        <div class="tool-more-controls" id="memeMore">
+          <button class="meme-button meme-button-secondary meme-compact-action" id="memeFileExport" type="button" title="导入看板文件" aria-label="导入看板文件">文件</button>
+          <button class="meme-button meme-button-secondary meme-compact-action" id="memeCopyUrl" type="button" title="复制看板链接" aria-label="复制看板链接">链接</button>
+          <button class="meme-button meme-button-secondary meme-compact-action" id="memeShareX" type="button" title="分享到 X" aria-label="分享到 X">X</button>
+          <button class="meme-button meme-button-secondary" id="memeSharePosts" type="button" title="转发到同好会动态">转发到动态</button>
+          <button class="meme-button meme-button-danger meme-compact-action" id="memeReset" type="button" title="重置看板" aria-label="重置看板">删</button>
+        </div>
       </div>
     </section>
 
@@ -226,96 +240,317 @@
   </section>
 
   <section class="tool-view tier-workspace" id="tierView" data-tool-panel="tier" aria-labelledby="tierPageTitle" hidden>
-    <header class="page-header tier-page-header">
-      <div>
-        <p class="tier-eyebrow">TIER · 排列、保存、分享</p>
-        <h1 class="page-title" id="tierPageTitle">Galgame Tier 表</h1>
-        <p class="page-subtitle">把作品和角色分到 S/A/B/C/D 梯队，拖拽整理后保存成一张完整图片。双击表内卡片可退回未分类。</p>
-      </div>
-      <span class="resume-sync-status tier-sync-status" id="tierSyncStatus" data-state="loading" role="status">正在加载 Tier 表</span>
-    </header>
-
-    <section class="tier-toolbar" aria-label="Tier 表工具栏">
-      <div class="tier-toolbar-group tier-size-group" role="group" aria-label="卡片尺寸">
-        <span class="tier-toolbar-label">卡片</span>
-        <button class="tier-segment is-active" data-card-size="sm" type="button" aria-pressed="true">小</button>
-        <button class="tier-segment" data-card-size="md" type="button" aria-pressed="false">中</button>
-        <button class="tier-segment" data-card-size="lg" type="button" aria-pressed="false">大</button>
-      </div>
-      <div class="tier-toolbar-group tier-switch-group">
-        <button class="tier-switch is-active" id="tierShowTitles" type="button" aria-pressed="true">作品名</button>
-      </div>
-      <div class="tier-toolbar-actions">
-        <button class="tier-button tier-button-secondary" id="tierAddCard" type="button">添加卡片</button>
-        <button class="tier-button tier-button-secondary" id="tierAddImage" type="button">添加本地图片</button>
-        <button class="tier-button tier-button-secondary tier-compact-action" id="tierFileExport" type="button" title="导入/导出表文件" aria-label="导入表文件">文件</button>
-        <button class="tier-button tier-button-secondary tier-compact-action" id="tierCopyUrl" type="button" title="复制表链接" aria-label="复制表链接">链接</button>
-        <button class="tier-button tier-button-secondary tier-compact-action" id="tierShareX" type="button" title="分享到 X" aria-label="分享到 X">X</button>
-        <button class="tier-button tier-button-secondary" id="tierSharePosts" type="button" title="转发到同好会动态">转发到动态</button>
-        <button class="tier-button tier-button-primary" id="tierSaveImage" type="button">保存图片</button>
-        <button class="tier-button tier-button-danger tier-compact-action" id="tierReset" type="button" title="重置 Tier 表" aria-label="重置 Tier 表">删</button>
-      </div>
-    </section>
-
-    <section class="tier-board-frame" aria-label="Galgame Tier 表区域">
-      <article class="tier-board" id="tierBoard" aria-label="Galgame Tier 表">
-        <div class="tier-board-heading">
-          <button class="tier-board-title" id="tierBoardTitle" type="button" title="点击编辑标题">Galgame Tier 表</button>
-          <span class="tier-board-caption">双击行标签改名 · 点击色块换色 · 拖拽卡片调整梯队</span>
-        </div>
-        <div class="tier-rows" id="tierRows"></div>
-        <footer class="tier-export-footer">
-          <span>VNFest · GalgameTool</span>
-          <span>vnfest.top</span>
-        </footer>
-      </article>
-    </section>
-
-    <section class="tier-pool-row" aria-labelledby="tierPoolTitle">
-      <div class="tier-pool-header">
+    <div class="tier-board-column">
+      <header class="page-header tier-page-header">
         <div>
-          <p class="tier-eyebrow">卡片追加</p>
-          <h2 id="tierPoolTitle">未分类素材</h2>
+          <p class="tier-eyebrow">TIER · 排列、保存、分享</p>
+          <h1 class="page-title" id="tierPageTitle">Galgame Tier 表</h1>
+          <p class="page-subtitle">把作品和角色分到 S/A/B/C/D 梯队，拖拽整理后保存成一张完整图片。双击表内卡片可退回未分类。</p>
         </div>
+        <span class="resume-sync-status tier-sync-status" id="tierSyncStatus" data-state="loading" role="status">正在加载 Tier 表</span>
+      </header>
+
+      <section class="tier-toolbar" aria-label="Tier 表工具栏">
+        <div class="tier-toolbar-group tier-size-group" role="group" aria-label="卡片尺寸">
+          <span class="tier-toolbar-label">卡片</span>
+          <button class="tier-segment is-active" data-card-size="sm" type="button" aria-pressed="true">小</button>
+          <button class="tier-segment" data-card-size="md" type="button" aria-pressed="false">中</button>
+          <button class="tier-segment" data-card-size="lg" type="button" aria-pressed="false">大</button>
+        </div>
+        <div class="tier-toolbar-group tier-switch-group">
+          <button class="tier-switch is-active" id="tierShowTitles" type="button" aria-pressed="true">作品名</button>
+        </div>
+        <div class="tier-toolbar-actions">
+          <button class="tier-button tier-button-secondary" id="tierAddCard" type="button">添加卡片</button>
+          <button class="tier-button tier-button-secondary tier-toolbar-local-image" id="tierAddImage" type="button">添加本地图片</button>
+          <button class="tier-button tier-button-primary" id="tierSaveImage" type="button">保存图片</button>
+          <button class="btn btn-secondary tool-more-toggle" type="button" aria-expanded="false" aria-controls="tierMore">更多</button>
+          <div class="tool-more-controls" id="tierMore">
+            <button class="tier-button tier-button-secondary tier-compact-action" id="tierFileExport" type="button" title="导入/导出表文件" aria-label="导入表文件">文件</button>
+            <button class="tier-button tier-button-secondary tier-compact-action" id="tierCopyUrl" type="button" title="复制表链接" aria-label="复制表链接">链接</button>
+            <button class="tier-button tier-button-secondary tier-compact-action" id="tierShareX" type="button" title="分享到 X" aria-label="分享到 X">X</button>
+            <button class="tier-button tier-button-secondary" id="tierSharePosts" type="button" title="转发到同好会动态">转发到动态</button>
+            <button class="tier-button tier-button-danger tier-compact-action" id="tierReset" type="button" title="重置 Tier 表" aria-label="重置 Tier 表">删</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="tier-board-frame" aria-label="Galgame Tier 表区域">
+        <article class="tier-board" id="tierBoard" aria-label="Galgame Tier 表">
+          <div class="tier-board-heading">
+            <button class="tier-board-title" id="tierBoardTitle" type="button" title="点击编辑标题">Galgame Tier 表</button>
+            <span class="tier-board-caption">双击行标签改名 · 点击色块换色 · 拖拽卡片调整梯队</span>
+          </div>
+          <div class="tier-rows" id="tierRows"></div>
+          <footer class="tier-export-footer">
+            <span>VNFest · GalgameTool</span>
+            <span>vnfest.top</span>
+          </footer>
+        </article>
+      </section>
+    </div>
+
+    <aside class="tier-pool-row tool-floating-pool" aria-labelledby="tierPoolToggle">
+      <h2 class="tier-pool-header tool-float-header" id="tierPoolTitle">
+        <button class="tier-pool-toggle tool-float-toggle" id="tierPoolToggle" type="button" aria-expanded="false" aria-controls="tierPoolBody">
+          <span>未分类素材</span>
+          <span class="tier-pool-count" id="tierPoolCount">0</span>
+          <svg class="tier-pool-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </h2>
+      <div class="tier-pool-body tool-float-body" id="tierPoolBody" hidden>
         <div class="tier-pool-actions">
-          <button class="tier-button tier-button-secondary" id="tierPoolImage" type="button">+ 画像卡片追加</button>
+          <button class="tier-button tier-button-secondary" id="tierPoolImage" type="button">添加本地图片</button>
           <button class="tier-button tier-button-secondary" id="tierBangumiImport" type="button">从 Bangumi 导入</button>
         </div>
-      </div>
-      <div class="tier-pool-tabs" role="tablist" aria-label="素材来源">
-        <button class="tier-pool-tab is-active" data-pool-tab="unranked" type="button" role="tab" aria-selected="true">未分类卡片 <span id="tierUnrankedCount">0</span></button>
-        <button class="tier-pool-tab" data-pool-tab="search" type="button" role="tab" aria-selected="false">搜索作品 / 角色</button>
-      </div>
-      <div class="tier-unranked-panel" id="tierUnrankedPanel">
-        <p class="tier-pool-note">把卡片拖到上方表中配置；搜索结果也会先进入这里。</p>
-        <div class="tier-unranked-grid" id="tierUnrankedGrid"></div>
-      </div>
-      <div class="tier-search-panel" id="tierSearchPanel" hidden>
-        <div class="tier-search-row">
-          <label class="tier-search-input-wrap" for="tierSearchInput">
-            <span aria-hidden="true">⌕</span>
-            <input id="tierSearchInput" type="search" placeholder="作品 / 厂商名、title: で絞り込み…" autocomplete="off">
-          </label>
-          <select id="tierSearchKind" aria-label="搜索类型">
-            <option value="work">作品搜索</option>
-            <option value="character">角色搜索</option>
-          </select>
-          <select id="tierSearchYear" aria-label="发售年份">
-            <option value="">发售年</option>
-          </select>
+        <div class="tier-pool-tabs" role="tablist" aria-label="素材来源">
+          <button class="tier-pool-tab is-active" id="tierUnrankedTab" data-pool-tab="unranked" aria-controls="tierUnrankedPanel" type="button" role="tab" aria-selected="true">未分类卡片 <span id="tierUnrankedCount">0</span></button>
+          <button class="tier-pool-tab" id="tierSearchTab" data-pool-tab="search" aria-controls="tierSearchPanel" type="button" role="tab" aria-selected="false" tabindex="-1">搜索作品 / 角色</button>
         </div>
-        <div class="tier-source-chips" role="group" aria-label="搜索来源">
-          <span class="tier-source-label">检索来源</span>
-          <button class="tier-source-chip is-active" data-source="bangumi" type="button" aria-pressed="true">Bangumi</button>
-          <button class="tier-source-chip is-active" data-source="vndb" type="button" aria-pressed="true">VNDB</button>
-          <button class="tier-source-chip is-active" data-source="cngal" type="button" aria-pressed="true">CnGal</button>
+        <div class="tier-unranked-panel" id="tierUnrankedPanel" role="tabpanel" aria-labelledby="tierUnrankedTab">
+          <p class="tier-pool-note">把卡片拖到目标梯队，或拖回这里取消分级。</p>
+          <div class="tier-unranked-grid" id="tierUnrankedGrid"></div>
         </div>
-        <p class="tier-search-note" id="tierSearchNote">搜索结果会加入未分类素材池，不会直接修改 Tier 表。</p>
-        <div class="tier-pool-results" id="tierSearchResults" aria-live="polite">
-          <div class="tier-empty-state">输入关键词开始搜索，或选择发售年份。</div>
+        <div class="tier-search-panel" id="tierSearchPanel" role="tabpanel" aria-labelledby="tierSearchTab" hidden>
+          <div class="tier-search-row">
+            <label class="tier-search-input-wrap" for="tierSearchInput">
+              <span aria-hidden="true">⌕</span>
+              <input id="tierSearchInput" type="search" placeholder="作品 / 厂商名、title: で絞り込み…" autocomplete="off">
+            </label>
+            <select id="tierSearchKind" aria-label="搜索类型">
+              <option value="work">作品搜索</option>
+              <option value="character">角色搜索</option>
+            </select>
+            <select id="tierSearchYear" aria-label="发售年份">
+              <option value="">发售年</option>
+            </select>
+          </div>
+          <div class="tier-source-chips" role="group" aria-label="搜索来源">
+            <span class="tier-source-label">检索来源</span>
+            <button class="tier-source-chip is-active" data-source="bangumi" type="button" aria-pressed="true">Bangumi</button>
+            <button class="tier-source-chip is-active" data-source="vndb" type="button" aria-pressed="true">VNDB</button>
+            <button class="tier-source-chip is-active" data-source="cngal" type="button" aria-pressed="true">CnGal</button>
+          </div>
+          <p class="tier-search-note" id="tierSearchNote">搜索结果会加入未分类素材池，不会直接修改 Tier 表。</p>
+          <div class="tier-pool-results" id="tierSearchResults" aria-live="polite">
+            <div class="tier-empty-state">输入关键词开始搜索，或选择发售年份。</div>
+          </div>
         </div>
       </div>
-    </section>
+    </aside>
+  </section>
+  <section class="tool-view awards-view" id="awardsView" data-tool-panel="awards" aria-labelledby="awardsPageTitle" hidden>
+    <div class="page-header awards-page-header">
+      <h1 class="page-title" id="awardsPageTitle">我的年度galgame榜单</h1>
+      <p class="page-subtitle">点击名次或奖项编辑，也可以在编辑窗里点「编辑图片」调整封面取景。</p>
+    </div>
+    <div class="awards-toolbar">
+      <form id="awardsYearForm" class="awards-actions">
+        <label for="awardsYear">游玩年度</label>
+        <input id="awardsYear" type="number" min="1900" max="9999" list="awardsYears" required>
+        <datalist id="awardsYears"></datalist>
+        <button class="btn btn-secondary" type="submit">切换</button>
+      </form>
+      <div class="awards-actions">
+        <button class="btn btn-secondary" id="awardsOpenWorks" type="button" aria-expanded="false" aria-controls="awardsPoolBody">候选作品</button>
+        <button class="btn btn-primary" id="awardsExportPng" type="button">保存图片</button>
+        <button class="btn btn-secondary tool-more-toggle" type="button" aria-expanded="false" aria-controls="awardsMore">更多</button>
+        <div class="tool-more-controls" id="awardsMore">
+          <label for="awardsStyle">榜单样式</label>
+          <select id="awardsStyle"><option value="classic">经典</option><option value="journal">纸本年鉴</option><option value="cinema">银幕海报</option><option value="album">收藏手账</option></select>
+          <button class="btn btn-secondary" id="awardsDecoration" type="button">角色插图</button>
+          <button class="btn btn-secondary" id="awardsIdentityOpen" type="button">用户名与头像</button>
+          <button class="btn btn-secondary" id="awardsOpenCollectionDirect" type="button">从 Bangumi 导入</button>
+          <button class="btn btn-secondary" id="awardsImportJson" type="button">导入 JSON</button>
+          <input type="file" id="awardsJsonFile" accept=".json,application/json" hidden>
+          <button class="btn btn-secondary" id="awardsExportJson" type="button">导出 JSON</button>
+        </div>
+      </div>
+    </div>
+    <p class="awards-status" id="awardsStatus" role="status">草稿保存在此浏览器</p>
+    <div id="awardsPaper" class="awards-paper"></div>
+    <aside class="tool-floating-pool awards-pool" id="awardsPool" aria-labelledby="awardsPoolToggle">
+      <div class="tool-float-header" id="awardsPoolHeader">
+        <button class="tier-pool-toggle tool-float-toggle" type="button" id="awardsPoolToggle" aria-expanded="false" aria-controls="awardsPoolBody">
+          <span>候选作品</span><span class="tier-pool-count" id="awardsPoolCount">0</span>
+          <span class="tier-pool-chevron" aria-hidden="true">›</span>
+        </button>
+        <button class="awards-pool-manage" id="awardsManageWorks" type="button">管理</button>
+      </div>
+      <div class="tool-float-body awards-pool-body" id="awardsPoolBody" hidden>
+        <div class="awards-actions awards-pool-tools">
+          <label class="awards-visually-hidden" for="awardsPoolQuery">筛选候选作品</label>
+          <input id="awardsPoolQuery" type="search" placeholder="筛选候选作品" autocomplete="off">
+        </div>
+        <p class="awards-status">可把作品拖到名次或分项奖。</p>
+        <div id="awardsPoolGrid" class="awards-work-grid"></div>
+      </div>
+    </aside>
+    <template id="awardsCategoryTemplate">
+      <form id="awardsCategoryForm" class="awards-add-category">
+        <label for="awardsCategoryPreset" class="awards-visually-hidden">奖项模板</label>
+        <select id="awardsCategoryPreset">
+          <option value="">自定义奖项</option>
+          <option>最佳剧本</option><option>最佳系统</option><option>最佳原画</option>
+          <option>最佳音乐</option><option>最佳影片</option><option>最佳角色</option><option>最佳成人演出</option>
+        </select>
+        <button class="btn btn-secondary" type="submit">添加奖项</button>
+      </form>
+    </template>
+
+    <dialog class="awards-dialog" id="awardsWorksDialog" aria-labelledby="awardsWorksTitle">
+      <div class="awards-section-head" id="awardsWorkDialogHead">
+        <h2 id="awardsWorksTitle">候选作品</h2>
+        <button class="btn btn-secondary" type="button" data-awards-close>完成</button>
+      </div>
+      <div id="awardsWorkPicker">
+      <form id="awardsSearchForm" class="awards-search-form">
+        <label class="awards-visually-hidden" for="awardsSource">搜索来源</label>
+        <select id="awardsSource"><option value="bangumi">Bangumi</option><option value="cngal">CnGal</option><option value="vndb">VNDB</option></select>
+        <label class="awards-visually-hidden" for="awardsQuery">作品名称</label>
+        <input id="awardsQuery" type="search" placeholder="搜索作品名称" maxlength="160" required autofocus>
+        <button class="btn btn-primary" type="submit">搜索</button>
+      </form>
+      <button class="btn btn-secondary" id="awardsOpenCollection" type="button">从 Bangumi 导入</button>
+      <p class="awards-status" id="awardsSearchStatus" role="status"></p>
+      <div id="awardsSearchResults" class="awards-results"></div>
+      <details id="awardsManualDetails" class="awards-manual">
+        <summary>手动添加作品</summary>
+        <form id="awardsManualForm" class="awards-fields">
+          <label>作品标题<input id="awardsManualTitle" type="text" required maxlength="160"></label>
+          <label>封面（可选）<input id="awardsManualImage" type="file" accept="image/png,image/jpeg,image/webp"></label>
+          <button class="btn btn-secondary" type="submit">添加到候选</button>
+        </form>
+      </details>
+      <h3>本年度候选</h3>
+      <input id="awardsReplacementCover" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+      <div id="awardsWorkList" class="awards-results"></div>
+      </div>
+      <section id="awardsCollection" aria-labelledby="awardsCollectionTitle" hidden>
+        <div class="awards-section-head awards-collection-head">
+          <div>
+            <h2 id="awardsCollectionTitle" tabindex="-1">从 Bangumi 导入已玩作品</h2>
+            <p id="awardsCollectionCaption"></p>
+          </div>
+        </div>
+        <div class="awards-collection-toolbar">
+          <p id="awardsCollectionStatus" class="awards-status" role="status">正在读取已玩收藏…</p>
+          <div class="awards-actions">
+            <button class="btn btn-secondary" id="awardsCollectionSelectAll" type="button" disabled>全选已加载</button>
+            <button class="btn btn-secondary" id="awardsCollectionClear" type="button" disabled>清空</button>
+          </div>
+        </div>
+        <div id="awardsCollectionRows" class="awards-results"></div>
+        <div class="awards-actions awards-collection-pagination">
+          <button class="btn btn-secondary" id="awardsCollectionMore" type="button" hidden>加载更多</button>
+          <button class="btn btn-secondary" id="awardsCollectionLoadAll" type="button" hidden>加载全部</button>
+          <button class="btn btn-secondary" id="awardsCollectionRetry" type="button" hidden>重试</button>
+          <a class="btn btn-secondary" id="awardsCollectionAccount" href="../../user.html?tab=account" hidden>账号设置</a>
+        </div>
+        <div class="awards-collection-footer">
+          <span id="awardsCollectionSelection" role="status">已选 0 部</span>
+          <div class="awards-actions">
+            <button class="btn btn-secondary" id="awardsCollectionBack" type="button">返回候选</button>
+            <button class="btn btn-primary" id="awardsCollectionConfirm" type="button" disabled>导入所选</button>
+          </div>
+        </div>
+      </section>
+    </dialog>
+
+    <dialog class="awards-dialog awards-picker" id="awardsPicker" aria-labelledby="awardsPickerTitle">
+      <form id="awardsPickerForm" class="awards-picker-form">
+        <div class="awards-section-head">
+          <h2 id="awardsPickerTitle">选择作品</h2>
+          <button class="btn btn-secondary" type="button" id="awardsPickerClose">取消</button>
+        </div>
+        <div class="awards-picker-layout">
+          <section class="awards-picker-results" aria-label="候选作品">
+            <label class="awards-visually-hidden" for="awardsPickerQuery">筛选候选作品</label>
+            <input id="awardsPickerQuery" type="search" placeholder="按标题筛选候选作品" autocomplete="off">
+            <div id="awardsPickerGrid" class="awards-work-grid"></div>
+          </section>
+          <aside class="awards-picker-details">
+            <div id="awardsPickerSelection" class="awards-picker-selection" aria-live="polite"></div>
+            <div class="awards-picker-cover-actions">
+              <button class="btn btn-secondary" id="awardsPickerClear" type="button">清空作品</button>
+              <button class="btn btn-secondary" id="awardsPickerCrop" type="button" disabled>编辑图片</button>
+            </div>
+            <fieldset id="awardsPrizeFields" class="awards-fields" hidden>
+              <legend>奖项信息</legend>
+              <label>奖名<input id="awardsPrizeName" maxlength="48"></label>
+              <label>获奖对象（可选）<input id="awardsPrizeRecipient" maxlength="120"></label>
+              <label>评语（可选）<textarea id="awardsPrizeNote" maxlength="360" rows="3"></textarea></label>
+              <div class="awards-prize-image-field">
+                <span class="awards-field-label">奖项图片（可选）</span>
+                <div class="awards-prize-upload">
+                  <input id="awardsPrizeImage" type="file" accept="image/png,image/jpeg,image/webp" class="awards-visually-hidden">
+                  <label class="btn btn-secondary" for="awardsPrizeImage">选择图片</label>
+                  <button class="btn btn-secondary" id="awardsPrizeImageClear" type="button" hidden>移除图片</button>
+                </div>
+                <p class="awards-status" id="awardsPrizeImageHint" hidden>已选择奖项图片，保存后作为奖项封面。</p>
+              </div>
+            </fieldset>
+          </aside>
+        </div>
+        <div class="awards-picker-footer">
+          <div class="awards-picker-footer-start">
+            <button class="btn btn-secondary" id="awardsPrizeUp" type="button" hidden>保存并上移</button>
+            <button class="btn btn-secondary" id="awardsPrizeDown" type="button" hidden>保存并下移</button>
+            <button class="btn btn-secondary" id="awardsPrizeDelete" type="button" hidden>删除奖项</button>
+          </div>
+          <button class="btn btn-primary" type="submit">保存</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="awards-dialog" id="awardsCrop" aria-labelledby="awardsCropTitle">
+      <form id="awardsCropForm">
+        <div class="awards-section-head">
+          <h2 id="awardsCropTitle">调整封面</h2>
+          <button class="btn btn-secondary" type="button" id="awardsCropCancel">取消</button>
+        </div>
+        <p class="awards-status" id="awardsCropName"></p>
+        <div class="awards-crop-controls">
+          <label>预览位置<select id="awardsCropSlot">
+            <option value="hero">第一名</option><option value="rank">第二、三名</option><option value="prize">分项奖</option>
+          </select></label>
+          <label>缩放<input id="awardsCropZoom" type="range" min="1" max="4" value="1" step=".01"></label>
+          <button class="btn btn-secondary" id="awardsCropReset" type="button">重置当前位置</button>
+        </div>
+        <p id="awardsCropHint" class="awards-status">拖动图片调整取景，也可在预览框内使用方向键。各位置独立保存。</p>
+        <div id="awardsCropViewport" class="awards-crop-viewport" tabindex="0" aria-label="封面取景预览" aria-describedby="awardsCropHint"></div>
+        <div class="awards-actions awards-crop-footer">
+          <button class="btn btn-primary" type="submit" id="awardsCropSave">保存取景</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="awards-dialog awards-art-dialog" id="awardsArtDialog" aria-labelledby="awardsArtTitle">
+      <div class="awards-section-head"><h2 id="awardsArtTitle">角色插图</h2><button class="btn btn-secondary" type="button" data-awards-close>关闭</button></div>
+      <p id="awardsArtStatus" class="awards-status" role="status"></p>
+      <div id="awardsArtGrid" class="awards-art-grid"></div>
+    </dialog>
+    <dialog class="awards-dialog" id="awardsIdentityDialog" aria-labelledby="awardsIdentityTitle">
+      <form id="awardsIdentityForm" class="awards-fields">
+        <div class="awards-section-head"><h2 id="awardsIdentityTitle">用户名与头像</h2><button class="btn btn-secondary" type="button" data-awards-close>取消</button></div>
+        <label>用户名<input id="awardsUsername" maxlength="60" autocomplete="off"></label>
+        <label>头像<input id="awardsAvatarFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
+        <img id="awardsAvatarPreview" alt="头像预览" width="64" height="64" hidden>
+        <button class="btn btn-secondary" id="awardsAvatarClear" type="button">移除头像</button>
+        <p id="awardsIdentityStatus" class="awards-status" role="status"></p>
+        <button class="btn btn-primary" type="submit">保存</button>
+      </form>
+    </dialog>
+    <dialog class="awards-dialog" id="awardsPreview" aria-labelledby="awardsPreviewTitle">
+      <div class="awards-section-head">
+        <h2 id="awardsPreviewTitle">图片预览</h2>
+        <button class="btn btn-secondary" type="button" data-awards-close>关闭</button>
+      </div>
+      <p id="awardsPreviewNote" class="awards-status" role="status"></p>
+      <div id="awardsPreviewPages" class="awards-preview-pages"></div>
+    </dialog>
   </section>
     </div>
   </div>
@@ -576,13 +811,14 @@
     (function () {
       const viewButtons = [...document.querySelectorAll('[data-tool-view]')];
       const panels = [...document.querySelectorAll('[data-tool-panel]')];
-      const KNOWN_VIEWS = ['resume', 'meme', 'tier'];
+      const KNOWN_VIEWS = ['resume', 'meme', 'tier', 'awards'];
 
       let hasInitializedToolView = false;
 
       function hashToView(hash) {
         if (hash === '#meme' || hash.startsWith('#meme=')) return 'meme';
         if (hash === '#tier' || hash.startsWith('#tier=')) return 'tier';
+        if (hash === '#awards') return 'awards';
         return 'resume';
       }
 
@@ -613,7 +849,8 @@
 
       function setToolView(view, updateHash) {
         const active = KNOWN_VIEWS.includes(view) ? view : 'resume';
-        const animate = hasInitializedToolView;
+        const awardsTransition = active === 'awards' || document.body.dataset.toolView === 'awards';
+        const animate = hasInitializedToolView && !(awardsTransition && matchMedia('(prefers-reduced-motion: reduce)').matches);
         let applied = false;
         const update = () => {
           if (applied) return;
@@ -645,16 +882,13 @@
       window.addEventListener('hashchange', () => setToolView(hashToView(window.location.hash), false));
       setToolView(hashToView(window.location.hash), false);
       window.switchToolView = setToolView;
-      window.handleMobileBangumiImport = function () {
-        if (document.body.dataset.toolView === 'meme') document.getElementById('memeBangumiImport')?.click();
-        else if (document.body.dataset.toolView === 'tier') document.getElementById('tierAddCard')?.click();
-        else if (typeof window.openBangumiImportModal === 'function') window.openBangumiImportModal();
-      };
     }());
   </script>
   <script src="./share-to-posts.js?v=20260912-share-v1"></script>
-  <script src="./galgame-tool.js?v=20260914-perf-cngal"></script>
+  <script src="./galgame-tool.js?v=20261119-account-identity"></script>
   <script src="./meme-tool.js?v=20260914-meme-repeat-v1"></script>
-  <script src="./tier-tool.js?v=20260912-tier-v5"></script>
+  <script src="./floating-pool.js?v=20261119-pill-crop"></script>
+  <script src="./tier-tool.js?v=20261119-four-styles"></script>
+  <script src="./awards-tool.js?v=20261119-account-identity"></script>
 </body>
 </html>

@@ -1,0 +1,174 @@
+.tool-brand-mark {
+  --mark-ink: var(--vn-text-strong, #1c1b1f);
+  display: block;
+  flex: none;
+  width: 88px;
+  aspect-ratio: 640 / 196;
+}
+
+.tool-brand-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.tool-more-toggle.btn {
+  display: none;
+}
+
+.tool-more-controls,
+.meme-grid-axis {
+  display: contents;
+}
+
+@media (min-width: 901px) {
+  #memeSaveImage,
+  #tierSaveImage,
+  #awardsExportPng { order: 1; }
+
+  #memeReset,
+  #tierReset { order: 2; }
+
+  .awards-actions > .tool-more-controls > label,
+  #awardsDecoration { order: -1; }
+}
+
+@media (max-width: 900px) {
+  .vn-topbar .tool-brand-mark { width: 76px; }
+
+  body .tool-layout .tool-sidebar {
+    display: block;
+    min-height: 0;
+    padding-block: 4px;
+    overflow: visible;
+  }
+
+  .tool-layout .meme-tool-sidebar-head { display: none; }
+
+  .tool-layout .meme-tool-sidebar .meme-tool-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    width: 100%;
+    margin: 0;
+  }
+
+  .tool-layout .meme-tool-sidebar .tool-nav-item {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    justify-content: center;
+    padding: 3px 2px;
+    gap: 4px;
+    text-align: center;
+    white-space: normal;
+    font-size: clamp(11px, 2.9vw, 13px);
+    line-height: 1.25;
+  }
+
+  .tool-layout .meme-tool-sidebar .tool-nav-item svg {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 15px;
+  }
+
+  .tool-view .tool-more-toggle.btn {
+    display: inline-flex;
+    justify-content: center;
+    min-height: 44px;
+    padding-inline: 10px;
+    white-space: nowrap;
+  }
+
+  .tool-view .tool-more-toggle[aria-expanded="false"] + .tool-more-controls {
+    display: none;
+  }
+
+  .tool-view .tool-more-controls {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 6px;
+    border: 1px solid var(--vn-border);
+    border-radius: 12px;
+    background: var(--vn-surface);
+  }
+
+  .tool-view .tool-more-controls > button { min-height: 44px; }
+
+  .resume-tool-view .toolbar > .bangumi-import-button {
+    display: inline-flex;
+    grid-column: span 2;
+    justify-content: center;
+    gap: 4px;
+    padding-inline: 4px;
+    font-size: clamp(10px, 2.9vw, 13px);
+  }
+
+  .resume-tool-view .toolbar > .btn-primary { grid-column: span 3; }
+  .resume-tool-view .toolbar > .tool-more-toggle { grid-column: span 1; padding-inline: 4px; }
+  .resume-tool-view .tool-more-controls { grid-column: 1 / -1; }
+  .resume-tool-view .mobile-edit-actions { justify-content: flex-end; margin-bottom: 6px; }
+  .resume-tool-view .mobile-edit-toggle { width: auto; }
+
+  .meme-page .meme-toolbar :is(.meme-size-group, .meme-switch-group) {
+    flex: 0 0 auto;
+  }
+
+  .meme-page .meme-toolbar .meme-grid-controls {
+    flex: 1 0 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .meme-grid-axis {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .meme-grid-controls .meme-icon-control {
+    width: 44px;
+    min-width: 44px;
+  }
+
+  .meme-grid-divider { display: none; }
+
+  .tool-view :is(.meme-toolbar-actions, .tier-toolbar-actions) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .tool-view :is(.meme-toolbar-actions, .tier-toolbar-actions) > .tool-more-controls {
+    grid-column: 1 / -1;
+  }
+
+  .meme-page .meme-toolbar-actions > .meme-button,
+  .tier-page .tier-toolbar-actions > .tier-button {
+    order: 0;
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 5px;
+  }
+
+  .tier-page .tier-toolbar .tier-toolbar-local-image { display: none; }
+
+  .awards-view .awards-toolbar { display: grid; }
+  .awards-toolbar > .awards-actions { min-width: 0; }
+  #awardsYearForm { flex-wrap: nowrap; }
+  #awardsYear { min-width: 0; }
+  .awards-toolbar .btn { min-height: 44px; }
+  .awards-toolbar .tool-more-controls select { max-width: 100%; }
+  .awards-view #awardsOpenCollectionDirect { display: inline-flex; }
+  .awards-view .awards-paper .awards-prizes { grid-template-columns: minmax(0, 1fr); }
+  .awards-paper :is(.awards-rank-copy, .awards-prize-copy) { overflow-wrap: anywhere; }
+
+  :is(.tier-workspace, .awards-view).is-pool-open {
+    padding-bottom: calc(42dvh + 12px);
+  }
+}

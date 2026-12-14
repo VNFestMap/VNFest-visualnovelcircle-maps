@@ -128,6 +128,7 @@ func TestRecognitionAssessmentCredentialAndConnectorFlow(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodPost, "http://test/api/recognition_events.php?action=submit", strings.NewReader(`{"event_id":"evt-test-1","type":"activity.attended","subject":{"type":"vnfmap_user","id":2},"data":{}}`))
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", "http://test")
 	req.Header.Set("Authorization", "Bearer "+connector.Token)
 	recorder := httptest.NewRecorder()
 	server.ServeHTTP(recorder, req)

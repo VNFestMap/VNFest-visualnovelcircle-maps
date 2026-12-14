@@ -18,8 +18,8 @@ const SLIDER_HEIGHT = 20;
 const iconMap = {
   pending: <ClockCircleOutlined />, diplomatic: <GlobalOutlined />, approved: <CheckCircleOutlined />,
   members: <TeamOutlined />, settings: <SettingOutlined />, codes: <KeyOutlined />,
-  bot_tokens: <CodeOutlined />, recommendations: <TrophyOutlined />, projects: <ApartmentOutlined />, vote_projects: <TrophyOutlined />,
-  recognition: <SafetyCertificateOutlined />, jiangsu: <DashboardOutlined />, users: <UserOutlined />,
+  bot_tokens: <CodeOutlined />, recommendations: <TrophyOutlined />, projects: <ApartmentOutlined />,
+  vote_projects: <TrophyOutlined />, recognition: <SafetyCertificateOutlined />, jiangsu: <DashboardOutlined />, users: <UserOutlined />,
 };
 
 export default function Shell({ state, actions, children }) {
@@ -121,7 +121,11 @@ export default function Shell({ state, actions, children }) {
             <Button className="cm-menu-toggle" type="text" icon={<MenuOutlined />} onClick={() => setDrawerOpen(true)} aria-label="打开功能导航" />
           )}
           <a className="cm-brand vn-topbar-brand" href="../index.html?guest=1">
-            <span className="vn-topbar-name">VNFest</span>
+            <span className="vn-topbar-name cm-brand-logo">
+              {window.VNFEST_LOGO_SVG ? (
+                <img alt="VNFest" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(window.VNFEST_LOGO_SVG)}`} />
+              ) : 'VNFest'}
+            </span>
             <span className="vn-topbar-divider" />
             <span className="vn-topbar-sub">同好会管理</span>
           </a>
@@ -152,7 +156,7 @@ export default function Shell({ state, actions, children }) {
             {sidebar}
           </Layout.Sider>
         )}
-        <main className="cm-content" id="clubManagerContent">{children}</main>
+        <main className={state.activeTab==='vote_projects'?'cm-content cm-content--contest':'cm-content'} id="clubManagerContent">{children}</main>
       </Layout>
     </Layout>
   );

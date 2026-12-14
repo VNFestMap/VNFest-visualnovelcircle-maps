@@ -155,8 +155,12 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request, provider 
 	// Consume the state before the provider request. A replay can never repeat
 	// the account-linking side effect even if the upstream times out later.
 	s.oauthClearContext(r.Context(), session)
-	if r.URL.Query().Get("error") != "" {
-		s.oauthRedirect(w, r, returnTo, "error", "授权被取消")
+	if providerError := r.URL.Query().Get("error"); providerError != "" {
+		message := "授权被取消"
+		if provider == "bangumi" && providerError != "access_denied" {
+			message = "Bangumi 未能完成授权，请重试"
+		}
+		s.oauthRedirect(w, r, returnTo, "error", message)
 		return
 	}
 	code := strings.TrimSpace(r.URL.Query().Get("code"))
@@ -183,6 +187,7 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request, provider 
 			s.oauthRedirect(w, r, returnTo, "error", "登录服务暂时不可用")
 			return
 		}
+		s.recordOAuthAudit(r, ownerID, "user.login", provider)
 		s.oauthRedirect(w, r, returnTo, "success", providerLabel(provider)+"登录成功")
 		return
 	}
@@ -217,6 +222,7 @@ func (s *Server) oauthBindProfile(w http.ResponseWriter, r *http.Request, sessio
 		s.oauthRedirect(w, r, returnTo, "error", "绑定失败")
 		return
 	}
+	s.recordOAuthAudit(r, *userID, "user.bind_"+profile.Provider, profile.Provider)
 	s.oauthRedirect(w, r, returnTo, "success", providerLabel(profile.Provider)+"绑定成功")
 }
 
@@ -526,16 +532,6 @@ func (s *Server) oauthBangumiBind(w http.ResponseWriter, r *http.Request, sessio
 		s.oauthRedirect(w, r, returnTo, "error", "Bangumi 绑定服务不可用")
 		return
 	}
-	var bound int64
-	err := s.db.QueryRowContext(r.Context(), "SELECT vnfmap_user_id FROM bangumi_bindings WHERE bangumi_user_id = ? LIMIT 1", profile.Subject).Scan(&bound)
-	if err == nil && bound != *session.UserID {
-		s.oauthRedirect(w, r, returnTo, "error", "该 Bangumi 账号已绑定到其他 VNFmap 账号")
-		return
-	}
-	if err == nil {
-		s.oauthRedirect(w, r, returnTo, "success", "Bangumi 已绑定")
-		return
-	}
 	if profile.Subject == "" || profile.Username == "" || profile.AccessToken == "" || s.cfg.BangumiTokenKey == "" {
 		s.oauthRedirect(w, r, returnTo, "error", "Bangumi 绑定配置不完整，请联系管理员")
 		return
@@ -563,20 +559,21 @@ func (s *Server) oauthBangumiBind(w http.ResponseWriter, r *http.Request, sessio
 		s.oauthRedirect(w, r, returnTo, "error", "Bangumi 绑定服务不可用")
 		return
 	}
-	var existingUser int64
+	var existingSubject string
 	var oldRefresh, oldExpiry string
-	existingErr := s.db.QueryRowContext(r.Context(), "SELECT vnfmap_user_id, COALESCE(refresh_token_ciphertext,''), COALESCE(token_expires_at,'') FROM bangumi_bindings WHERE vnfmap_user_id = ? LIMIT 1", *session.UserID).Scan(&existingUser, &oldRefresh, &oldExpiry)
+	existingErr := s.db.QueryRowContext(r.Context(), "SELECT bangumi_user_id, COALESCE(refresh_token_ciphertext,''), COALESCE(token_expires_at,'') FROM bangumi_bindings WHERE vnfmap_user_id = ? LIMIT 1", *session.UserID).Scan(&existingSubject, &oldRefresh, &oldExpiry)
 	if existingErr != nil && !errors.Is(existingErr, sql.ErrNoRows) {
 		s.oauthRedirect(w, r, returnTo, "error", "Bangumi 绑定服务不可用")
 		return
 	}
-	if refreshCipher == "" && existingErr == nil && existingUser == *session.UserID {
+	sameAccount := existingErr == nil && existingSubject == profile.Subject
+	if refreshCipher == "" && sameAccount {
 		refreshCipher = oldRefresh
 	}
 	expiresAt := any(nil)
 	if profile.ExpiresIn > 0 {
 		expiresAt = time.Now().Add(time.Duration(profile.ExpiresIn) * time.Second).Format("2006-01-02 15:04:05")
-	} else if oldExpiry != "" && existingErr == nil {
+	} else if oldExpiry != "" && sameAccount {
 		expiresAt = oldExpiry
 	}
 	tx, err := s.db.BeginTx(r.Context(), nil)
@@ -598,7 +595,19 @@ func (s *Server) oauthBangumiBind(w http.ResponseWriter, r *http.Request, sessio
 		s.oauthRedirect(w, r, returnTo, "error", "Bangumi 绑定失败，请稍后再试")
 		return
 	}
+	s.recordOAuthAudit(r, *session.UserID, "user.bind_bangumi", "bangumi")
 	s.oauthRedirect(w, r, returnTo, "success", "Bangumi 绑定成功")
+}
+
+// OAuth callbacks complete with a redirect, so the 2xx-only automatic auditor
+// cannot infer their outcome. Record only after the login/binding commits;
+// pending, cancelled, failed and already-bound callbacks never reach here.
+func (s *Server) recordOAuthAudit(r *http.Request, userID int64, action, provider string) {
+	actor, _ := s.findUser(r.Context(), userID)
+	if actor == nil {
+		actor = &user{ID: userID}
+	}
+	s.recordAudit(r.Context(), r, actor, action, "user", &userID, map[string]any{"provider": provider, "result": "success"})
 }
 
 func (s *Server) oauthCancel(w http.ResponseWriter, r *http.Request) {
@@ -700,7 +709,6 @@ func (s *Server) providerAuthURL(provider, state, mode string) string {
 	case "bangumi":
 		values.Set("client_id", s.cfg.BangumiClientID)
 		values.Set("response_type", "code")
-		values.Set("scope", "user:read")
 		return "https://bgm.tv/oauth/authorize?" + values.Encode()
 	}
 	_ = mode
@@ -784,30 +792,42 @@ func exchangeDiscord(ctx context.Context, cfg config.Config, code, redirect stri
 	}
 	return oauthProfile{Provider: "discord", Subject: stringValue(user["id"]), Username: firstNonEmpty(firstNonEmpty(stringValue(user["global_name"]), stringValue(user["username"])), "Discord用户"), Avatar: avatar, Email: stringValue(user["email"])}, nil
 }
-func exchangeBangumi(ctx context.Context, cfg config.Config, code, redirect string) (oauthProfile, error) {
-	form := url.Values{"grant_type": {"authorization_code"}, "client_id": {cfg.BangumiClientID}, "client_secret": {cfg.BangumiClientSecret}, "code": {code}, "redirect_uri": {redirect}}
+
+type bangumiOAuthToken struct {
+	AccessToken  string `json:"access_token"`
+	RefreshToken string `json:"refresh_token"`
+	ExpiresIn    int64  `json:"expires_in"`
+}
+
+func requestBangumiToken(ctx context.Context, cfg config.Config, form url.Values) (bangumiOAuthToken, error) {
 	oauthBase := strings.TrimRight(cfg.BangumiOAuthURL, "/")
 	if oauthBase == "" {
 		oauthBase = "https://bgm.tv"
 	}
 	tokenBody, err := oauthRequestText(ctx, http.MethodPost, oauthBase+"/oauth/access_token", form.Encode(), map[string]string{"Content-Type": "application/x-www-form-urlencoded"})
 	if err != nil {
-		return oauthProfile{}, err
+		return bangumiOAuthToken{}, err
 	}
-	var token struct {
-		AccessToken  string `json:"access_token"`
-		RefreshToken string `json:"refresh_token"`
-		ExpiresIn    int64  `json:"expires_in"`
-	}
+	var token bangumiOAuthToken
 	if json.Unmarshal([]byte(tokenBody), &token) != nil {
 		values, parseErr := url.ParseQuery(tokenBody)
 		if parseErr != nil {
-			return oauthProfile{}, errors.New("Bangumi token invalid")
+			return bangumiOAuthToken{}, errors.New("Bangumi token invalid")
 		}
 		token.AccessToken, token.RefreshToken = values.Get("access_token"), values.Get("refresh_token")
+		token.ExpiresIn, _ = strconv.ParseInt(values.Get("expires_in"), 10, 64)
 	}
 	if token.AccessToken == "" {
-		return oauthProfile{}, errors.New("Bangumi token missing")
+		return bangumiOAuthToken{}, errors.New("Bangumi token missing")
+	}
+	return token, nil
+}
+
+func exchangeBangumi(ctx context.Context, cfg config.Config, code, redirect string) (oauthProfile, error) {
+	form := url.Values{"grant_type": {"authorization_code"}, "client_id": {cfg.BangumiClientID}, "client_secret": {cfg.BangumiClientSecret}, "code": {code}, "redirect_uri": {redirect}}
+	token, err := requestBangumiToken(ctx, cfg, form)
+	if err != nil {
+		return oauthProfile{}, err
 	}
 	apiBase := strings.TrimRight(cfg.BangumiAPIURL, "/")
 	if apiBase == "" {
@@ -817,13 +837,29 @@ func exchangeBangumi(ctx context.Context, cfg config.Config, code, redirect stri
 	if err != nil {
 		return oauthProfile{}, err
 	}
-	var user map[string]any
+	var user struct {
+		ID       json.Number `json:"id"`
+		Username string      `json:"username"`
+		Nickname string      `json:"nickname"`
+	}
 	if json.Unmarshal([]byte(body), &user) != nil {
 		return oauthProfile{}, errors.New("Bangumi profile invalid")
 	}
-	username := firstNonEmpty(stringValue(user["username"]), stringValue(user["nickname"]))
-	return oauthProfile{Provider: "bangumi", Subject: stringValue(user["id"]), Username: username, Nickname: stringValue(user["nickname"]), AccessToken: token.AccessToken, RefreshToken: token.RefreshToken, ExpiresIn: token.ExpiresIn}, nil
+	id, err := user.ID.Int64()
+	if err != nil || id <= 0 {
+		return oauthProfile{}, errors.New("Bangumi user ID invalid")
+	}
+	nickname := strings.TrimSpace(user.Nickname)
+	username := firstNonEmpty(strings.TrimSpace(user.Username), nickname)
+	return oauthProfile{Provider: "bangumi", Subject: strconv.FormatInt(id, 10), Username: username, Nickname: nickname, AccessToken: token.AccessToken, RefreshToken: token.RefreshToken, ExpiresIn: token.ExpiresIn}, nil
 }
+
+type oauthProviderStatusError int
+
+func (e oauthProviderStatusError) Error() string {
+	return fmt.Sprintf("OAuth provider status %d", int(e))
+}
+
 func oauthRequestText(ctx context.Context, method, endpoint, body string, headers map[string]string) (string, error) {
 	var reader io.Reader
 	if body != "" {
@@ -843,7 +879,7 @@ func oauthRequestText(ctx context.Context, method, endpoint, body string, header
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return "", fmt.Errorf("OAuth provider status %d", response.StatusCode)
+		return "", oauthProviderStatusError(response.StatusCode)
 	}
 	limited := io.LimitReader(response.Body, 1<<20)
 	data, err := io.ReadAll(limited)

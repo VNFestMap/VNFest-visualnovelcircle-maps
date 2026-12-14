@@ -69,7 +69,7 @@ func RunAnalyticsBackfill(ctx context.Context, db *sqlstore.DB, cfg config.Confi
 	}
 	logs := options.Logs
 	if len(logs) == 0 {
-		logs = []string{"/www/wwwlogs/162.251.93.178.log.20260903-132957.gz", "/www/wwwlogs/162.251.93.178.log"}
+		logs = []string{"/www/wwwlogs/map.vnfest.top.log"}
 	}
 	report := AnalyticsBackfillReport{Success: true, DryRun: options.DryRun, From: from, To: to, LogFiles: append([]string(nil), logs...), HistoricalUV: nil}
 	aggregate := map[historicalPVKey]int{}

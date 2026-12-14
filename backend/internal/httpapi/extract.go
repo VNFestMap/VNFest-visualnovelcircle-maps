@@ -32,18 +32,15 @@ func (s *Server) extract(w http.ResponseWriter, r *http.Request) {
 	var data any
 	switch resource {
 	case "help":
-		data = map[string]any{"resources": []string{"summary", "clubs", "events", "publications", "moe_contests", "user"}, "params": map[string]any{"resource": "summary|clubs|events|publications|moe_contests|user", "country": "all|china|japan, used by clubs and moe_contests", "q": "text search", "id": "resource id", "limit": "1-100, default 20", "include_contact": "1 to include club contact only when current viewer can see it"}, "examples": []string{"/api/extract.php", "/api/extract.php?resource=clubs&country=china&limit=10", "/api/extract.php?resource=events&q=GalOnly", "/api/extract.php?resource=user"}}
+		data = map[string]any{"resources": []string{"summary", "clubs", "events", "publications", "user"}, "params": map[string]any{"resource": "summary|clubs|events|publications|user", "country": "all|china|japan, used by clubs", "q": "text search", "id": "resource id", "limit": "1-100, default 20", "include_contact": "1 to include club contact only when current viewer can see it"}, "examples": []string{"/api/extract.php", "/api/extract.php?resource=clubs&country=china&limit=10", "/api/extract.php?resource=events&q=GalOnly", "/api/extract.php?resource=user"}}
 	case "summary":
-		data = map[string]any{"viewer": s.extractViewer(r), "clubs": s.extractClubs(r), "events": s.extractEvents(r), "publications": s.extractPublications(r), "moe_contests": s.extractMoeContests(r)}
+		data = map[string]any{"viewer": s.extractViewer(r), "clubs": s.extractClubs(r), "events": s.extractEvents(r), "publications": s.extractPublications(r)}
 	case "clubs":
 		data = s.extractClubs(r)
 	case "events":
 		data = s.extractEvents(r)
 	case "publications":
 		data = s.extractPublications(r)
-	case "moe", "moe_contests":
-		resource = "moe_contests"
-		data = s.extractMoeContests(r)
 	case "user", "me":
 		resource = "user"
 		userID, _ := s.optionalSessionUser(r)
@@ -225,46 +222,6 @@ func (s *Server) extractPublications(r *http.Request) map[string]any {
 		items = append(items, map[string]any{"id": integerValue(row["id"]), "title": stringValue(row["publicationName"]), "club_name": stringValue(row["clubName"]), "club_ids": clubIDs, "status": stringValue(row["status"]), "deadline": stringValue(row["deadline"]), "description": stringValue(row["description"]), "submit_contact": stringValue(row["submitContact"]), "submit_link": stringValue(row["submitLink"]), "image_url": stringValue(row["image_url"]), "created_at": stringValue(row["created_at"]), "updated_at": stringValue(row["updated_at"])})
 	}
 	return map[string]any{"total": len(items), "items": sliceAnyMaps(items, s.extractLimit(r))}
-}
-
-func (s *Server) extractMoeContests(r *http.Request) map[string]any {
-	if s.db == nil {
-		return map[string]any{"total": 0, "items": []any{}}
-	}
-	where := []string{"visibility='public'", "status <> 'draft'"}
-	args := []any{}
-	if id := queryInt(r, "id"); id > 0 {
-		where = append(where, "id=?")
-		args = append(args, id)
-	}
-	if country := s.extractCountry(r); country != "all" {
-		where = append(where, "country=?")
-		args = append(args, country)
-	}
-	if query := strings.TrimSpace(firstNonEmpty(r.URL.Query().Get("q"), r.URL.Query().Get("query"))); query != "" {
-		where = append(where, "(title LIKE ? OR description LIKE ?)")
-		args = append(args, "%"+query+"%", "%"+query+"%")
-	}
-	condition := strings.Join(where, " AND ")
-	var total int64
-	if err := s.db.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM moe_contests WHERE "+condition, args...).Scan(&total); err != nil {
-		return map[string]any{"total": 0, "items": []any{}}
-	}
-	rows, err := s.db.QueryContext(r.Context(), "SELECT id,club_id,country,title,description,cover_url,candidate_mode,status,visibility,eligibility_mode,result_visibility,published_at,ended_at,updated_at FROM moe_contests WHERE "+condition+" ORDER BY updated_at DESC,id DESC LIMIT ?", append(args, s.extractLimit(r))...)
-	if err != nil {
-		return map[string]any{"total": total, "items": []any{}}
-	}
-	defer rows.Close()
-	items := []map[string]any{}
-	for rows.Next() {
-		var id, clubID int64
-		var country, title, description, cover, candidate, status, visibility, eligibility, resultVisibility string
-		var published, ended, updated any
-		if rows.Scan(&id, &clubID, &country, &title, &description, &cover, &candidate, &status, &visibility, &eligibility, &resultVisibility, &published, &ended, &updated) == nil {
-			items = append(items, map[string]any{"id": id, "club_id": clubID, "country": country, "title": title, "description": description, "cover_url": cover, "candidate_mode": candidate, "status": status, "visibility": visibility, "eligibility_mode": eligibility, "result_visibility": resultVisibility, "published_at": databaseValueString(published), "ended_at": databaseValueString(ended), "updated_at": databaseValueString(updated)})
-		}
-	}
-	return map[string]any{"total": total, "items": items}
 }
 
 func (s *Server) extractViewer(r *http.Request) map[string]any {

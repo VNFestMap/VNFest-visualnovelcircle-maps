@@ -309,74 +309,6 @@ function extractPublications(bool $withItems = true): array {
     return ['total' => count($items), 'items' => array_slice($items, 0, extractLimit())];
 }
 
-function extractMoeContestRow(array $contest): array {
-    return [
-        'id' => (int)($contest['id'] ?? 0),
-        'club_id' => (int)($contest['club_id'] ?? 0),
-        'country' => $contest['country'] ?? 'china',
-        'title' => $contest['title'] ?? '',
-        'description' => $contest['description'] ?? '',
-        'cover_url' => $contest['cover_url'] ?? '',
-        'candidate_mode' => $contest['candidate_mode'] ?? 'character_custom',
-        'status' => $contest['status'] ?? '',
-        'visibility' => $contest['visibility'] ?? '',
-        'eligibility_mode' => $contest['eligibility_mode'] ?? '',
-        'result_visibility' => $contest['result_visibility'] ?? '',
-        'published_at' => $contest['published_at'] ?? '',
-        'ended_at' => $contest['ended_at'] ?? '',
-        'updated_at' => $contest['updated_at'] ?? '',
-    ];
-}
-
-function extractMoeContests(bool $withItems = true): array {
-    try {
-        $db = getDB();
-        $country = extractCountry();
-        $query = extractQuery();
-        $id = extractId();
-        $where = ["visibility = 'public'", "status <> 'draft'"];
-        $params = [];
-
-        if ($id > 0) {
-            $where[] = 'id = ?';
-            $params[] = $id;
-        }
-        if ($country !== 'all') {
-            $where[] = 'country = ?';
-            $params[] = $country;
-        }
-        if ($query !== '') {
-            $where[] = '(title LIKE ? OR description LIKE ?)';
-            $params[] = '%' . $query . '%';
-            $params[] = '%' . $query . '%';
-        }
-
-        $countStmt = $db->prepare('SELECT COUNT(*) FROM moe_contests WHERE ' . implode(' AND ', $where));
-        $countStmt->execute($params);
-        $total = (int)$countStmt->fetchColumn();
-
-        if (!$withItems) {
-            return ['total' => $total, 'items' => []];
-        }
-
-        $limit = extractLimit();
-        $stmt = $db->prepare(
-            'SELECT id, club_id, country, title, description, cover_url, candidate_mode, status, visibility, eligibility_mode, result_visibility, published_at, ended_at, updated_at
-             FROM moe_contests
-             WHERE ' . implode(' AND ', $where) . '
-             ORDER BY updated_at DESC, id DESC
-             LIMIT ' . $limit
-        );
-        $stmt->execute($params);
-        return [
-            'total' => $total,
-            'items' => array_map('extractMoeContestRow', $stmt->fetchAll(PDO::FETCH_ASSOC)),
-        ];
-    } catch (Throwable $e) {
-        return ['total' => 0, 'items' => []];
-    }
-}
-
 function extractPublicUser(array $user): array {
     return [
         'id' => (int)($user['id'] ?? 0),
@@ -531,7 +463,6 @@ function extractSummary(): array {
     $clubs = extractClubs(true);
     $events = extractEvents(true);
     $publications = extractPublications(true);
-    $moeContests = extractMoeContests(true);
     $user = getCurrentUser();
 
     return [
@@ -542,16 +473,15 @@ function extractSummary(): array {
         'clubs' => $clubs,
         'events' => $events,
         'publications' => $publications,
-        'moe_contests' => $moeContests,
     ];
 }
 
 function extractHelp(): array {
     return [
-        'resources' => ['summary', 'clubs', 'events', 'publications', 'moe_contests', 'user'],
+        'resources' => ['summary', 'clubs', 'events', 'publications', 'user'],
         'params' => [
-            'resource' => 'summary|clubs|events|publications|moe_contests|user',
-            'country' => 'all|china|japan, used by clubs and moe_contests',
+            'resource' => 'summary|clubs|events|publications|user',
+            'country' => 'all|china|japan, used by clubs',
             'q' => 'text search',
             'id' => 'resource id',
             'limit' => '1-100, default 20',
@@ -586,11 +516,6 @@ switch ($resource) {
         break;
     case 'publications':
         $data = extractPublications(true);
-        break;
-    case 'moe_contests':
-    case 'moe':
-        $resource = 'moe_contests';
-        $data = extractMoeContests(true);
         break;
     case 'user':
     case 'me':

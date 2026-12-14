@@ -10,7 +10,7 @@ const userPages = [
   'user.html',
   'club_share.html',
   'club_square.html',
-  'admin/club_project_manager.html',
+  'admin/club_manager.html',
   'star_map.html',
   'submit_event.html',
   'submit_publication.html',

@@ -6,7 +6,7 @@
 //   3. spyReap（可选 --reap）：回收超时无人打理的房间；--dry-run 只报告不删
 //
 // 部署：cron 每分钟执行一次：
-//   * * * * * php /www/wwwroot/162.251.93.178/scripts/spy_worker.php >> /tmp/spy_worker.log 2>&1
+//   * * * * * php /www/wwwroot/vnfest/scripts/spy_worker.php >> /tmp/spy_worker.log 2>&1
 
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../includes/db.php';

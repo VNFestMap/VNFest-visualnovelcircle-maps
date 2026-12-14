@@ -17,6 +17,9 @@
   const BANGUMI_PROXY_URL = new URL('../../api/bangumi_proxy.php', document.baseURI).href;
   const BANGUMI_ACCOUNT_URL = new URL('../../api/bangumi_account.php', document.baseURI).href;
   const VNDB_PROXY_URL = new URL('../../api/vndb_proxy.php', document.baseURI).href;
+  const floatingPool = window.toolFloatingPool.mount(
+    document.querySelector('#tierView .tier-pool-row'), 'tier', document.getElementById('tierPoolTitle')
+  );
   const IMAGE_PROXY_URL = new URL('../../api/image_proxy.php', document.baseURI).href;
   const IMAGE_PROXY_HOSTS = new Set([
     'lain.bgm.tv', 't.vndb.org', 's.vndb.org', 'tucang.cngal.top', 'image.cngal.org'
@@ -396,6 +399,7 @@
     destination.splice(insertAt, 0, card);
     persist();
     renderAll();
+    return true;
   }
 
   function moveCardWithin(cardId, delta) {
@@ -419,13 +423,13 @@
       window.setTimeout(() => $$('.tier-card').find(element => element.dataset.cardId === cardId)?.focus(), 0);
       return;
     }
-    // The unranked pool sits visually BELOW the board, so it is the last
-    // stop: ArrowDown from the bottom row reaches the pool, ArrowUp escapes it.
+    // Keep the pool after the last tier in the keyboard navigation order.
     const rowIds = [...state.board.rows.map(row => row.id), 'unranked'];
     const currentIndex = rowIds.indexOf(entry.location);
     const nextIndex = Math.max(0, Math.min(rowIds.length - 1, currentIndex + (key === 'ArrowUp' ? -1 : 1)));
     if (nextIndex === currentIndex) return;
-    moveCard(cardId, rowIds[nextIndex]);
+    const nextLocation = rowIds[nextIndex];
+    if (moveCard(cardId, nextLocation) && nextLocation === 'unranked') openPoolTab('unranked');
     window.setTimeout(() => $$('.tier-card').find(element => element.dataset.cardId === cardId)?.focus(), 0);
   }
 
@@ -853,9 +857,10 @@
 
   function renderUnranked() {
     const container = $('#tierUnrankedGrid');
-    const count = $('#tierUnrankedCount');
     if (!container) return;
-    if (count) count.textContent = String(state.board.unranked.length);
+    const count = String(state.board.unranked.length);
+    $('#tierUnrankedCount').textContent = count;
+    $('#tierPoolCount').textContent = count;
     container.innerHTML = '';
     if (!state.board.unranked.length) {
       const empty = document.createElement('div');
@@ -897,10 +902,38 @@
     renderAll();
   }
 
+  function setPoolOpen(open) {
+    const toggle = $('#tierPoolToggle');
+    const body = $('#tierPoolBody');
+    const restoreFocus = !open && body.contains(document.activeElement);
+    $('#tierView').classList.toggle('is-pool-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    body.hidden = !open;
+    floatingPool.setOpen(open);
+    if (restoreFocus) toggle.focus({ preventScroll: true });
+  }
+
+  function selectPoolTab(name) {
+    $$('.tier-pool-tab').forEach(tab => {
+      const selected = tab.dataset.poolTab === name;
+      tab.classList.toggle('is-active', selected);
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    });
+    const search = name === 'search';
+    $('#tierSearchPanel').hidden = !search;
+    $('#tierUnrankedPanel').hidden = search;
+    $('#tierPoolBody').scrollTop = 0;
+  }
+
+  function openPoolTab(name) {
+    setPoolOpen(true);
+    selectPoolTab(name);
+  }
+
   function openTierSearch() {
-    document.querySelector('[data-pool-tab="search"]')?.click();
-    $('#tierSearchInput')?.focus();
-    $('#tierSearchInput')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    openPoolTab('search');
+    $('#tierSearchInput').focus({ preventScroll: true });
   }
 
   /* ---------------- Search ---------------- */
@@ -1236,6 +1269,10 @@
       renderAll();
     }
     closeModal('tierImportModal');
+    if (added) {
+      openPoolTab('unranked');
+      $('#tierUnrankedTab').focus({ preventScroll: true });
+    }
     showToast(`Bangumi 导入完成：新增 ${added} 项，跳过 ${skipped} 项`, added ? 'success' : 'error');
     importSelected.clear();
   }
@@ -1270,6 +1307,8 @@
     const title = text($('#tierCustomTitle').value, '自定义图片');
     if (addCard({ id: uid('custom'), kind: 'custom', source: 'custom', sourceId: '', title, image: customImageData }, 'unranked')) {
       closeModal('tierImageModal');
+      openPoolTab('unranked');
+      $('#tierUnrankedTab').focus({ preventScroll: true });
       showToast('已添加自定义卡片');
     }
   }
@@ -1594,6 +1633,15 @@
   }
 
   function bindEvents() {
+    const desktop = window.matchMedia('(min-width: 901px)');
+    setPoolOpen(desktop.matches);
+    desktop.addEventListener('change', event => setPoolOpen(event.matches));
+    const poolToggle = $('#tierPoolToggle');
+    poolToggle.addEventListener('click', () => {
+      const open = poolToggle.getAttribute('aria-expanded') === 'true';
+      setPoolOpen(!open);
+      if (open) poolToggle.focus({ preventScroll: true });
+    });
     $('#tierBoardTitle')?.addEventListener('click', editBoardTitle);
     $$('.tier-segment').forEach(button => button.addEventListener('click', () => {
       state.settings.cardSize = button.dataset.cardSize;
@@ -1630,14 +1678,16 @@
       chip.setAttribute('aria-pressed', String(willActivate));
       performSearch();
     }));
-    $$('.tier-pool-tab').forEach(tab => tab.addEventListener('click', () => {
-      $$('.tier-pool-tab').forEach(item => { item.classList.remove('is-active'); item.setAttribute('aria-selected', 'false'); });
-      tab.classList.add('is-active');
-      tab.setAttribute('aria-selected', 'true');
-      const search = tab.dataset.poolTab === 'search';
-      $('#tierSearchPanel').hidden = !search;
-      $('#tierUnrankedPanel').hidden = search;
-    }));
+    $$('.tier-pool-tab').forEach(tab => {
+      tab.addEventListener('click', () => selectPoolTab(tab.dataset.poolTab));
+      tab.addEventListener('keydown', event => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        const next = tab.dataset.poolTab === 'search' ? $('#tierUnrankedTab') : $('#tierSearchTab');
+        selectPoolTab(next.dataset.poolTab);
+        next.focus();
+      });
+    });
     $$('.tier-modal-overlay').forEach(overlay => overlay.addEventListener('click', event => {
       if (event.target === overlay) closeModal(overlay.id);
     }));
@@ -1648,8 +1698,13 @@
     });
     window.addEventListener('keydown', event => {
       if (event.key === 'Escape') {
+        const overlays = $$('.tier-modal-overlay:not([hidden])');
+        const colorPickerOpen = !$('#tierColorPop').hidden;
         closeColorPop();
-        $$('.tier-modal-overlay:not([hidden])').forEach(overlay => closeModal(overlay.id));
+        overlays.forEach(overlay => closeModal(overlay.id));
+        if (!overlays.length && !colorPickerOpen && event.target.closest?.('.tier-pool-row')) {
+          setPoolOpen(false);
+        }
       }
     });
     window.addEventListener('vnfest-tool-viewchange', event => {

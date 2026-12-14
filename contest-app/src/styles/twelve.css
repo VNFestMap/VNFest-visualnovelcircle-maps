@@ -1,0 +1,293 @@
+/* Shared contest presentation. Embedded administration keeps the parent VN palette. */
+:root {--contest-ease:cubic-bezier(.22,1,.36,1)}
+.contest-refined {line-height:1.65}
+.contest-refined .panel-enter,.contest-refined .editor,.contest-refined .public-page {animation:none}
+.contest-refined:has(.sticky) .snackbar {bottom:calc(96px + env(safe-area-inset-bottom));pointer-events:none}
+.contest-refined>.appbar {background:var(--surface);border-bottom:1px solid var(--outline-variant);padding-inline:max(28px,calc((100vw - 1280px)/2));}
+.contest-refined .m3-button {font-weight:600;letter-spacing:0}
+.contest-refined button:active {transform:none}
+.contest-refined button:focus-visible {outline:2px solid var(--primary);outline-offset:3px}
+.contest-refined input,.contest-refined select,.contest-refined textarea {background:var(--surface-container-low);border:1px solid transparent;border-radius:12px;transition:background 160ms,border-color 160ms,box-shadow 160ms}
+.contest-refined input:hover,.contest-refined select:hover,.contest-refined textarea:hover {border-color:var(--outline-variant)}
+.contest-refined input:focus,.contest-refined select:focus,.contest-refined textarea:focus {background:var(--surface-container-lowest);border-color:var(--primary)}
+.contest-participation.public-page {display:grid;grid-template-columns:320px minmax(0,1fr);gap:52px;max-width:1280px;padding:44px 28px 72px;background:transparent;align-items:start;animation:none}
+.twelve-chapter {position:sticky;top:28px;min-width:0;padding:0 28px 0 0;border-right:1px solid var(--outline-variant)}
+.chapter-identity {display:flex;justify-content:space-between;gap:14px;color:var(--on-surface-variant);font-size:12px}
+.chapter-identity>span:first-child {min-width:0;overflow-wrap:anywhere}
+.twelve-chapter h1 {font-size:clamp(28px,2.6vw,36px);font-weight:650;line-height:1.32;letter-spacing:-.035em;margin:22px 0 24px;overflow-wrap:anywhere;text-wrap:pretty}
+.chapter-current {display:flex;flex-direction:column;gap:8px}
+.chapter-status {display:flex;align-items:center;gap:7px;font-size:12px;color:var(--primary)}
+.chapter-status i {width:6px;height:6px;border-radius:50%;background:currentColor}
+.chapter-current>strong {font-size:15px;font-weight:600}
+.chapter-deadline {font-size:11px;color:var(--on-surface-variant);margin:12px 0 0}
+.chapter-deadline time {display:block;font-variant-numeric:tabular-nums;margin-top:3px}
+.chapter-art {height:176px;margin:24px 0 20px;position:relative;display:grid;place-items:center;overflow:hidden}
+.chapter-orbit {position:absolute;width:152px;height:152px;border:1px solid var(--outline-variant);border-radius:50%}
+.chapter-orbit:after {content:'';position:absolute;inset:15px;border:1px dashed var(--outline-variant);border-radius:50%;opacity:.65}
+.chapter-art img {width:112px;height:112px;object-fit:contain;position:relative;z-index:1}
+.chapter-caption {display:flex;gap:16px;align-items:center}
+.chapter-number {font-size:54px;font-weight:300;line-height:1;color:var(--outline);font-variant-numeric:tabular-nums;letter-spacing:-.08em}
+.chapter-caption strong {font-size:19px;font-weight:600}
+.chapter-caption p {font-size:12px;margin:4px 0 0;color:var(--on-surface-variant)}
+.chapter-facts {font-size:12px;grid-template-columns:76px minmax(0,1fr);gap:10px;margin:26px 0 18px;padding-top:22px;border-top:1px solid var(--outline-variant)}
+.chapter-facts dt {color:var(--on-surface-variant)}
+.chapter-position {font-size:11px;color:var(--on-surface-variant)}
+.contest-participation .participation-content {min-width:0}
+.contest-participation .phase-nav {background:var(--surface);margin-bottom:30px;top:0}
+.contest-participation .phase-tabs {margin:0;gap:28px}
+.contest-participation .phase-panel {min-height:440px}
+@media(min-width:1081px) and (prefers-reduced-motion:no-preference){
+ .contest-participation .phase-panel {view-transition-name:twelve-phase}
+ .contest-participation .chapter-art {view-transition-name:twelve-art}
+}
+:root[data-twelve-transition]::view-transition {pointer-events:none}
+:root[data-twelve-transition]::view-transition-group(root),:root[data-twelve-transition]::view-transition-old(root),:root[data-twelve-transition]::view-transition-new(root) {animation:none}
+:root[data-twelve-transition]::view-transition-group(twelve-phase),:root[data-twelve-transition]::view-transition-group(twelve-art) {animation-duration:300ms;animation-timing-function:var(--contest-ease);pointer-events:none}
+:root[data-twelve-transition]::view-transition-old(twelve-phase),:root[data-twelve-transition]::view-transition-old(twelve-art) {animation:twelve-exit 120ms ease both;pointer-events:none}
+:root[data-twelve-transition]::view-transition-new(twelve-phase),:root[data-twelve-transition]::view-transition-new(twelve-art) {animation:twelve-enter 280ms var(--contest-ease) 80ms both;pointer-events:none}
+@keyframes twelve-exit {to{opacity:0}}
+@keyframes twelve-enter {from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.contest-participation h2 {font-size:26px;line-height:1.4;letter-spacing:-.025em}
+.contest-participation h3 {font-size:17px;line-height:1.5}
+.contest-participation .section-head {margin:0 0 22px}
+.contest-participation .overview-facts {margin:24px 0;background:var(--surface-container-low);gap:16px;border-radius:16px;padding:24px}
+.contest-participation .event-description {font-size:15px;line-height:1.9}
+.contest-participation .subheading {margin:30px 0 14px}
+.contest-participation .phase-heading {align-items:center;margin-bottom:24px}
+.contest-participation .read-only-notice {border:1px solid var(--outline-variant);background:var(--surface-container-lowest)}
+.contest-participation .smooth-tabs.unit-tabs {margin:24px 0;padding:5px;gap:6px;border-radius:14px}
+.contest-participation .unit-tabs .tab-indicator {bottom:5px;height:calc(100% - 10px);background:var(--surface-container-lowest);box-shadow:0 2px 6px #0000000a}
+.contest-participation .unit-tabs>button.active {color:var(--primary)}
+.contest-participation .unit-tabs>button {padding:10px 18px;min-height:42px}
+.contest-participation .ballot-list {gap:12px;margin-top:22px}
+.contest-participation .ballot-item {padding:18px;gap:18px;border:1px solid var(--outline-variant);background:var(--surface-container-lowest);border-radius:16px;min-height:124px;box-shadow:0 1px 2px #00000003}
+.contest-participation .ballot-item.selected {border-color:var(--primary);background:var(--primary-container);box-shadow:none}
+.contest-participation .entry-media.ballot-image {width:70px;height:94px;border-radius:9px}
+.contest-participation .ballot-copy {display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:16px;align-items:center}
+.contest-participation .ballot-description strong {font-size:15px;line-height:1.55;font-weight:600}
+.contest-participation .ballot-work {font-size:11px;line-height:1.55;overflow-wrap:anywhere}
+.contest-participation .ballot-actions {width:104px;align-items:stretch;text-align:right}
+.contest-participation .ballot-actions>.m3-button {min-width:0;width:100%}
+.contest-participation .score-label {display:grid;grid-template-columns:1fr;gap:5px;font-size:11px;text-align:left}
+.contest-participation .score-label select {width:100%;min-height:44px;background:var(--surface-container-low);font-size:13px}
+.contest-participation .sticky {z-index:4;gap:16px;padding:18px 0 calc(18px + env(safe-area-inset-bottom));background:var(--surface);margin-top:28px}
+.ballot-progress {display:grid;gap:3px;min-width:0;font-size:12px;color:var(--on-surface-variant)}
+.ballot-progress strong {font-size:12px;font-weight:600;color:var(--on-surface)}
+.contest-participation .sticky>.m3-button {flex-shrink:0;min-width:112px}
+.contest-refined .catalog-card {background:var(--surface-container-lowest);border-color:var(--outline-variant);border-radius:14px}
+.contest-participation .nomination-entry {gap:18px;padding:18px 0}
+.contest-participation .nomination-entry>div:not(.entry-media) {overflow-wrap:anywhere}
+.contest-participation .catalog-grid {gap:14px}
+.contest-participation .catalog-card {gap:12px;padding:16px}
+.contest-participation .catalog-card .catalog-thumb {width:58px;height:80px}
+.contest-participation .catalog-card-copy>strong {font-size:13px}
+.contest-participation .catalog-card-actions {margin-top:12px}
+.result-copy {min-width:0;overflow-wrap:anywhere}
+.contest-participation .final-ranking {display:grid;gap:10px}
+.contest-participation .result-row {display:grid;grid-template-columns:32px 58px minmax(0,1fr);gap:18px;padding:16px 20px;border:1px solid var(--outline-variant);border-radius:14px;background:var(--surface-container-lowest)}
+.contest-participation .result-row b {width:auto;font-size:22px;font-weight:500;font-variant-numeric:tabular-nums}
+.contest-participation .result-row .result-thumb {width:50px;height:68px}
+.contest-participation .result-copy>strong {font-size:15px;font-weight:600}
+.contest-participation .result-copy small {margin-top:4px}
+.contest-participation .result-row.leading-result {background:var(--surface-container-low);border-color:transparent}
+.contest-participation .leading-result:first-child {border-color:var(--primary);background:var(--primary-container)}
+.contest-participation .empty {padding:56px 16px}
+.contest-refined .manager-layout {max-width:1340px;gap:28px;grid-template-columns:238px minmax(0,1fr)}
+.contest-refined .event-list {padding:18px;background:var(--surface-container-low);border-radius:16px}
+.contest-refined .event-item {margin-top:8px;padding:16px;border:1px solid transparent}
+.contest-refined .event-item strong {display:block;font-size:13px;line-height:1.6}
+.contest-refined .event-item small {margin-top:5px}
+.contest-refined .event-item.active {background:var(--surface-container-lowest);border-color:var(--outline-variant)}
+.contest-refined .editor {padding:28px;border-radius:20px}
+.contest-refined .manager-heading {position:relative;gap:18px;flex-wrap:wrap}
+.contest-refined .manager-heading>div {flex:1;min-width:0}
+.contest-refined .manager-heading h1 {font-size:30px;font-weight:650;line-height:1.4;overflow-wrap:anywhere}
+.manager-chibi {width:64px;height:64px;object-fit:contain}
+.contest-refined .manager-heading .text-link {font-size:12px}
+.contest-refined .manager-panel {min-height:300px}
+.contest-refined .fields {gap:24px;padding-top:8px}
+.contest-refined .fields label {line-height:1.6;gap:10px}
+.contest-refined .units {gap:18px}
+.contest-refined .units>.m3-card {background:var(--surface-container-lowest);border-color:var(--outline-variant)}
+.contest-refined .entry-row {gap:16px}
+.contest-refined .entry-row>span {overflow-wrap:anywhere}
+.contest-refined .entry-row input[type=checkbox] {flex-shrink:0}
+.contest-refined.embedded .manager-layout {grid-template-columns:210px minmax(0,1fr);gap:18px}
+.contest-refined.embedded .editor {padding:18px;border-radius:12px}
+.contest-refined.embedded .event-list {padding:12px;background:var(--surface-container-lowest);border-radius:12px}
+.contest-refined.embedded .event-item {padding:12px;border-radius:8px}
+.contest-refined.embedded .event-item.active {background:var(--surface-container-low)}
+.contest-refined.embedded .manager-heading h1 {font-size:24px}
+.contest-refined.embedded .fields {gap:18px}
+.contest-refined.embedded input,.contest-refined.embedded select,.contest-refined.embedded textarea {background:var(--surface-container-lowest);border-color:var(--outline-variant);border-radius:8px}
+.contest-refined.embedded .stage-banner {border-radius:8px}
+@media(max-width:1080px){
+ .contest-participation.public-page {display:block;max-width:860px;padding:28px 24px 44px}
+ .twelve-chapter {position:relative;top:auto;border:0;padding:0;margin-bottom:24px}
+ .twelve-chapter h1 {font-size:28px;margin:14px 0 16px;line-height:1.4}
+ .chapter-current {flex-direction:row;align-items:center;gap:14px;flex-wrap:wrap}
+ .chapter-current strong {font-size:13px}
+ .chapter-deadline {margin-top:8px}.chapter-deadline time {display:inline;margin-left:10px}
+ .chapter-art,.chapter-caption,.chapter-facts,.chapter-position {display:none}
+ .contest-participation .phase-nav {margin-bottom:24px}
+ .contest-participation .phase-panel {min-height:280px}
+ .contest-refined .manager-layout {grid-template-columns:190px minmax(0,1fr);gap:20px}
+ .contest-refined .editor {padding:22px}
+}
+@media(max-width:900px){.contest-refined.embedded .manager-layout {grid-template-columns:160px minmax(0,1fr);gap:12px}}
+@media(max-width:767px){.contest-participation .catalog-grid {grid-template-columns:1fr}}
+@media(max-width:599px){
+ .contest-refined>.appbar {padding:12px 18px}
+ .contest-participation.public-page {padding:22px 18px 24px}
+ .twelve-chapter {margin-bottom:20px}
+ .twelve-chapter h1 {font-size:26px;letter-spacing:-.025em}
+ .chapter-identity {font-size:11px}
+ .chapter-deadline {font-size:11px}
+ .contest-participation .phase-tabs {gap:24px}
+ .contest-participation .phase-nav {margin-bottom:22px}
+ .contest-participation h2 {font-size:23px}
+ .contest-participation .phase-heading {align-items:flex-start}
+ .contest-participation .phase-heading>.m3-button {padding-inline:12px}
+ .contest-participation .phase-heading .hint {font-size:11px}
+ .contest-participation .ballot-item {padding:14px 12px;gap:12px;min-height:112px;border-radius:14px}
+ .contest-participation .entry-media.ballot-image {width:56px;height:78px}
+ .contest-participation .ballot-copy {grid-template-columns:minmax(0,1fr) 82px;gap:10px}
+ .contest-participation .ballot-actions {width:82px}
+ .contest-participation .ballot-description strong {font-size:13px;line-height:1.6}
+ .contest-participation .ballot-work {font-size:10px}
+ .contest-participation .ballot-actions>.m3-button {padding-inline:8px;font-size:12px}
+ .contest-participation .score-label {font-size:10px}
+ .contest-participation .score-label select {padding:8px 5px;font-size:12px}
+ .contest-participation .sticky {padding-top:14px;padding-bottom:calc(14px + env(safe-area-inset-bottom));gap:10px}
+ .contest-participation .ballot-progress,.contest-participation .ballot-progress strong {font-size:11px}
+ .contest-participation .sticky>.m3-button {min-width:96px;padding-inline:16px}
+ .contest-participation .overview-facts {padding:18px;gap:14px;grid-template-columns:84px minmax(0,1fr)}
+ .contest-participation .result-row {padding:14px 12px;grid-template-columns:26px 46px minmax(0,1fr);gap:12px}
+ .contest-participation .result-row .result-thumb {width:42px;height:58px}
+ .contest-participation .result-copy>strong {font-size:13px}
+ .contest-refined .manager-layout,.contest-refined.embedded .manager-layout {display:block}
+ .contest-refined .editor,.contest-refined.embedded .editor {padding:18px 16px;border-radius:12px}
+ .contest-refined .manager-heading h1 {font-size:24px}
+ .contest-refined .fields {gap:18px}
+ .manager-chibi {width:48px;height:48px}
+ .contest-refined dialog {padding:20px;border-radius:18px}
+}
+@media(max-height:600px) and (max-width:1080px){
+ .contest-participation .phase-nav {position:relative}
+ .contest-participation .sticky {position:relative}
+ .twelve-chapter h1 {margin:10px 0;font-size:24px}
+}
+@media(prefers-reduced-motion:reduce){.contest-refined *,.contest-refined *::before,.contest-refined *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(prefers-reduced-motion:reduce){:root[data-twelve-transition]::view-transition-group(*),:root[data-twelve-transition]::view-transition-old(*),:root[data-twelve-transition]::view-transition-new(*) {animation:none!important}}
+
+/* Compact work entries; full titles wrap and controls retain touch targets. */
+.contest-participation .ballot-list {grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:10px;margin-top:16px}
+.contest-participation .ballot-item {min-height:84px;padding:10px 12px;gap:12px;border-radius:12px}
+.contest-participation .entry-media.ballot-image {width:44px;height:60px;border-radius:6px}
+.contest-participation .ballot-copy {grid-template-columns:minmax(0,1fr) 76px;gap:10px}
+.contest-participation .ballot-actions {width:76px}
+.contest-participation .ballot-description strong {font-size:13px;line-height:1.5}
+.contest-participation .ballot-work {margin-top:3px;font-size:10px;min-height:0}
+.contest-participation .ballot-work[aria-hidden=true] {display:none}
+.contest-participation .score-label {gap:2px;font-size:10px}
+.contest-participation .score-label select {padding:8px 5px;font-size:12px}
+.contest-refined .catalog-card,.contest-refined.embedded .catalog-card {padding:10px 12px;gap:10px;border-radius:10px}
+.contest-refined .entry-media.catalog-thumb,.contest-participation .catalog-card .catalog-thumb {width:44px;height:60px;border-radius:6px}
+.contest-refined .catalog-card-actions {padding-top:4px;margin-top:auto}
+.contest-refined .catalog-card-copy>strong {font-size:13px;line-height:1.5}
+.contest-refined .catalog-card-copy>small {margin-top:2px}
+.contest-refined .entry-media:not(.detail-cover) .media-placeholder {gap:0;padding:2px}
+.contest-refined .entry-media:not(.detail-cover) .media-placeholder small {display:none}
+/* Matchups retain simultaneous comparison with aligned footer actions. */
+.contest-participation .ballot-list.duel {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.contest-participation .duel .ballot-item {display:flex;flex-direction:column;align-items:stretch;padding:0;gap:0;min-width:0}
+.contest-participation .duel .entry-media.ballot-image {width:100%;height:170px;border-radius:0}
+.contest-participation .duel .ballot-copy {display:flex;flex-direction:column;align-items:stretch;flex:1;padding:12px;gap:10px}
+.contest-participation .duel .ballot-description {flex:1}
+.contest-participation .duel .ballot-work[aria-hidden=true] {display:block;min-height:1.5em}
+.contest-participation .duel .ballot-actions {width:100%;margin-top:auto;align-items:stretch}
+@media(max-width:599px){
+ .contest-participation .ballot-list.duel {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .contest-participation .duel .entry-media.ballot-image {width:100%;height:132px}
+ .contest-participation .duel .ballot-copy {padding:10px;gap:8px}
+ .contest-participation .duel .ballot-description strong {font-size:13px}
+}
+.contest-refined .entries {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));column-gap:16px}
+.contest-refined .entry-row {padding:8px 0;gap:10px;min-height:66px}
+.contest-refined .entry-row .entry-media.list-thumb {width:34px;height:46px;border-radius:5px}
+.contest-refined .entry-row strong {font-size:13px;line-height:1.5}
+.contest-refined .entry-row .m3-button {padding-inline:8px;min-width:44px}
+.contest-participation .nomination-entry {padding:10px 0;gap:12px}
+.contest-participation .nomination-entry .list-thumb {width:34px;height:46px}
+.contest-participation .final-ranking {grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px}
+.contest-participation .result-row {padding:10px 12px;grid-template-columns:24px 38px minmax(0,1fr);gap:10px;min-height:72px;border-radius:10px}
+.contest-participation .result-row .result-thumb {width:34px;height:46px}
+.contest-participation .result-row b {font-size:18px}
+.contest-participation .result-copy>strong {font-size:13px}
+@media(max-width:599px){
+ .contest-participation .ballot-list,.contest-participation .final-ranking {grid-template-columns:minmax(0,1fr)}
+ .contest-participation .ballot-item {padding:8px 10px;min-height:78px;gap:10px}
+ .contest-participation .entry-media.ballot-image {width:40px;height:56px}
+ .contest-participation .ballot-actions {width:76px}
+ .contest-participation .ballot-copy {grid-template-columns:minmax(0,1fr) 76px}
+}
+
+/* Matchups need a compact comparison surface, rather than large poster wells. */
+.moe-participation.public-page {grid-template-columns:240px minmax(0,1fr);gap:32px;padding-top:28px}
+.moe-participation .twelve-chapter {padding-right:20px}
+.moe-participation .twelve-chapter h1 {font-size:28px;margin:16px 0}
+.moe-participation .chapter-art {height:106px;margin:18px 0}
+.moe-participation .chapter-art img {width:76px;height:76px}
+.moe-participation .chapter-orbit {width:100px;height:100px}
+.moe-participation .chapter-number {font-size:40px}
+.moe-participation .chapter-caption strong {font-size:16px}
+.moe-participation .chapter-facts {margin:18px 0 12px;padding-top:16px;gap:8px}
+.moe-participation .phase-nav {margin-bottom:18px}
+.moe-participation .phase-heading {margin-bottom:12px}
+.moe-participation .smooth-tabs.unit-tabs {margin:12px 0;padding:3px}
+.moe-participation .unit-tabs>button {min-height:36px;padding:7px 14px}
+.moe-participation .unit-panel>h3 {display:none}
+.moe-participation .ballot-rule {margin:8px 0}
+.moe-participation .ballot-list.duel {margin-top:12px}
+.moe-participation .duel .ballot-item {display:grid;grid-template-columns:96px minmax(0,1fr);align-items:stretch}
+.moe-participation .duel .entry-media.ballot-image {width:96px;height:132px;align-self:center}
+.moe-participation .duel .ballot-copy {min-height:132px;padding:12px;min-width:0}
+.moe-participation .sticky {margin-top:18px;padding-top:14px}
+.match-list {display:grid;gap:24px;margin-top:20px}
+.match-heading {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.match-heading h3 {font-size:15px}
+.match-heading>span,.match-submit>span {font-size:11px;color:var(--on-surface-variant)}
+.match-submit {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
+.match-submit>.m3-button {min-width:108px}
+.moe-participation .match-ballot {border-bottom:1px solid var(--outline-variant);padding-bottom:18px;min-width:0;scroll-margin-top:70px}
+.moe-participation .match-ballot:last-child {border-bottom:0}
+.entry-pager {margin:18px 0 12px;min-width:0}
+.entry-filter {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.entry-filter>input {flex:1 1 180px;width:auto;min-width:0}
+.entry-filter>select {flex:0 1 150px;width:auto;min-width:0}
+.entry-filter .check {font-size:12px;white-space:nowrap}
+.entry-pagination {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;color:var(--on-surface-variant);font-size:12px}
+.entry-pagination>div {display:flex;align-items:center;gap:12px}
+.entry-pagination button {border:1px solid var(--outline-variant);border-radius:8px;background:var(--surface-container-lowest);color:var(--on-surface);min-height:36px;padding:5px 12px}
+.match-filter {margin-top:16px}
+.bye-list .nomination-entry {padding:8px 0}
+@media(max-width:599px){.entry-filter {gap:8px}.entry-filter>input {flex-basis:100%}.entry-filter>select {flex:1;max-width:100%}.entry-pagination {font-size:11px}.entry-pagination button {min-height:40px}}
+.moe-participation .participation-entry {display:flex;align-items:center;flex-wrap:wrap;padding:10px 14px;gap:10px}
+.moe-participation .participation-entry h3 {flex:1;margin:0;font-size:14px}
+.moe-participation .participation-entry label {display:flex;align-items:center;gap:8px;flex:1 1 180px}
+.moe-participation .participation-entry input {min-width:0}
+@media(max-width:1080px){
+ .moe-participation.public-page {padding-top:18px}
+ .moe-participation .twelve-chapter {padding:0;margin-bottom:14px}
+ .moe-participation .twelve-chapter h1 {font-size:24px;margin:10px 0}
+ .moe-participation .chapter-deadline {display:none}
+ .moe-participation .chapter-current {display:none}
+ .moe-participation .phase-nav {margin-bottom:16px}
+}
+@media(max-width:599px){
+ .moe-participation .duel .ballot-item {display:flex;flex-direction:column}
+ .moe-participation .duel .entry-media.ballot-image {width:100%;height:112px}
+ .moe-participation .duel .ballot-copy {min-height:100px;padding:10px;gap:6px}
+ .moe-participation .phase-heading h2 {font-size:21px}
+ .moe-participation .sticky {margin-top:14px}
+}

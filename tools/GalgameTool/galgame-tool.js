@@ -21,6 +21,7 @@ const CHARACTER_CV_PREFETCH_LIMIT = 6;
 const CHARACTER_CV_PREFETCH_CONCURRENCY = 2;
 let activeStorageKey = GUEST_STORAGE_KEY;
 let sessionUser = null;
+let galgameToolAccountRequest;
 let cloudResumeEnabled = false;
 let serverResumeExists = false;
 let serverLoadPending = true;
@@ -200,10 +201,18 @@ async function fetchJson(url, options = {}) {
   }
 }
 
+function getGalgameToolAccount() {
+  return galgameToolAccountRequest ??= fetchJson('../../api/auth.php?action=me');
+}
+
+function galgameAccountDisplayName(user) {
+  return user.nickname || user.username || '';
+}
+
 function applyAuthenticatedDefaults() {
   if (!sessionUser?.id) return;
   const profile = state.profile;
-  const displayName = sessionUser.nickname || sessionUser.username || '';
+  const displayName = galgameAccountDisplayName(sessionUser);
   if (!profile.name) profile.name = displayName;
   if (!profile.handle) profile.handle = sessionUser.username || '';
   if (!profile.avatar && sessionUser.avatar_url) {
@@ -272,7 +281,7 @@ async function bootstrapAccountState() {
   serverResumeExists = false;
   serverLoadPending = true;
 
-  const authPromise = fetchJson('../../api/auth.php?action=me');
+  const authPromise = getGalgameToolAccount();
   const resumePromise = loadServerResume();
   const auth = await authPromise;
   if (!auth.logged_in || !auth.user?.id) {

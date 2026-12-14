@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://www.map.vnfest.top"><img alt="Website" src="https://img.shields.io/badge/🌐_在线访问-map.vnfest.top-2ecc71?style=flat-square"></a>
-  <img alt="Version" src="https://img.shields.io/badge/version-2.5.0-2ecc71?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.6.0-2ecc71?style=flat-square">
   <img alt="Go" src="https://img.shields.io/badge/Go-1.26-00ADD8?style=flat-square&logo=go&logoColor=white">
   <img alt="React" src="https://img.shields.io/badge/React-18-61dafb?style=flat-square&logo=react&logoColor=white">
   <img alt="Vite" src="https://img.shields.io/badge/Vite-7.x-646cff?style=flat-square&logo=vite&logoColor=white">
@@ -35,6 +35,10 @@
 在线访问：[https://www.map.vnfest.top](https://www.map.vnfest.top)
 
 访客无需注册即可浏览地图、同好会信息、Wiki 和公开活动。需要发布内容、加入同好会、发送私信或执行管理操作时，再使用对应账号登录。
+
+## v2.6.0 更新日志
+
+本版更新了同好会详情与留言板、地图配色、Wiki、同好会审核和账号绑定，新增赛事与意见信模块，并扩展了 Galgame 年度评选工具。详见 [2.6.0 更新日志](RELEASE_NOTES_2.6.0.md)。
 
 ## v2.5.0 更新日志
 
@@ -137,7 +141,7 @@ GalOnly 活动拥有独立的专题入口、Staff 招募和审核流程。活动
 
 ### 投票赛事
 
-VNFest 提供统一的多阶段、多轮次投票底座，并支持十二器和萌战两类赛事。
+[赛事模块](contest-app/README.md) 支持十二器和萌战。前端使用 Astro 与 Svelte，后端提供 Go API。部署时需单独启用赛事功能。
 
 - 十二器面向视觉小说作品，支持提名、海选、分组评分和年度 Top 12 结果沉淀。
 - 萌战面向角色，支持提名、海选、1v1 淘汰赛和可缩放的对阵图。
@@ -334,6 +338,8 @@ bash scripts/deploy.sh
 
 | 版本 | 核心主题 |
 |------|---------|
+| **v2.6.0** | 地图与详情、Wiki、赛事、意见信、审核和年度评选工具 |
+| **v2.5.0** | 考核与徽章、GalOnly、联名信和 Wiki 编辑器 |
 | **v2.4.0** | 多设备会话、账号修复、同好会详情、GalOnly 展位与地图、界面、审核、Wiki 和日报 |
 | **v2.3.0** | PHP → Go 后端迁移基础设施、共享 Session、兼容 API、Go Worker、部署回滚、图床代理和履历书性能/图片修复 |
 | **v2.2.0** | 同好会动态 React 化、独立搜索、互关私信、图片灯箱修复、管理员 React 工作台、OAuth 凭证升级、GalgameTool Tier/MEME 与后端整理 |

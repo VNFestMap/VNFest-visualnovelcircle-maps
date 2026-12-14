@@ -60,6 +60,29 @@ func TestStaticPHPSourceIsNotServed(t *testing.T) {
 	}
 }
 
+func TestStaticDoesNotServeLegacyAuthCodeFiles(t *testing.T) {
+	root, dataRoot := t.TempDir(), t.TempDir()
+	cfg := config.Config{Root: root, DataDir: dataRoot}
+	server, err := New(cfg, nil, filestore.New(dataRoot, ""), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"password_reset_codes.json", "register_email_codes.json"} {
+		if err := os.WriteFile(filepath.Join(dataRoot, name), []byte("private fixture"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for _, suffix := range []string{"", "/", "/extra"} {
+			for _, method := range []string{http.MethodGet, http.MethodHead} {
+				rec := httptest.NewRecorder()
+				server.ServeHTTP(rec, httptest.NewRequest(method, "/data/"+name+suffix, nil))
+				if rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "private fixture") {
+					t.Errorf("%s /data/%s%s returned %d or exposed the fixture", method, name, suffix, rec.Code)
+				}
+			}
+		}
+	}
+}
+
 func TestStaticMountedVolumesServeExistingImages(t *testing.T) {
 	root, dataRoot, uploadRoot, wikiUploadRoot := t.TempDir(), t.TempDir(), t.TempDir(), t.TempDir()
 	checks := []struct {
@@ -107,7 +130,9 @@ func TestUploadRequiresSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	recorder := httptest.NewRecorder()
-	server.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/api/avatar.php?action=upload", strings.NewReader("")))
+	req := httptest.NewRequest(http.MethodPost, "http://test/api/avatar.php?action=upload", strings.NewReader(""))
+	req.Header.Set("Origin", "http://test")
+	server.ServeHTTP(recorder, req)
 	if recorder.Code != http.StatusUnauthorized || !strings.Contains(recorder.Body.String(), "请先登录") {
 		t.Fatalf("unauthenticated upload: status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
@@ -272,6 +297,7 @@ func TestSQLiteAuthPostsAndMessagesChain(t *testing.T) {
 		t.Helper()
 		req := httptest.NewRequest(http.MethodPost, "http://test/api/auth.php?action=login_local", strings.NewReader(`{"username":"`+username+`","password":"correct horse battery staple"}`))
 		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Origin", "http://test")
 		res := httptest.NewRecorder()
 		server.ServeHTTP(res, req)
 		if res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"success":true`) {
@@ -390,8 +416,13 @@ func TestSQLiteAuthPostsAndMessagesChain(t *testing.T) {
 	if banner.Code != http.StatusOK || !strings.Contains(banner.Body.String(), "/uploads/banners/") {
 		t.Fatalf("banner upload: status=%d body=%s", banner.Code, banner.Body.String())
 	}
+	if err := server.projectHubWriteMap(context.Background(), "projects.json", map[string]any{
+		"projects": []any{map[string]any{"id": 7, "status": "collecting"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
 	project := multipartRequest("/api/project_files.php", "file", "notes.txt", []byte("project file"), map[string]string{"project_id": "7"})
-	if project.Code != http.StatusOK || !strings.Contains(project.Body.String(), "uploads/project_files/7/") {
+	if project.Code != http.StatusOK || !strings.Contains(project.Body.String(), `"download_url":"./api/project_files.php?file=7/`) || strings.Contains(project.Body.String(), "/uploads/project_files/") {
 		t.Fatalf("project file upload: status=%d body=%s", project.Code, project.Body.String())
 	}
 }
