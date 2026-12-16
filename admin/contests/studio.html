@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>十二器活动中控 · VNFest</title>
+    <script>
+      (() => {
+        const eventId = new URLSearchParams(location.search).get('event');
+        const target = eventId
+          ? '/admin/contests/workspace.html?event=' + encodeURIComponent(eventId)
+          : '/admin/club_manager.html?tab=vote_projects';
+        location.replace(target);
+      })();
+    </script>
+  </head>
+  <body>
+    <p>正在前往活动中控。若未自动跳转，请<a href="/admin/club_manager.html?tab=vote_projects">返回同好会管理</a>。</p>
+  </body>
+</html>

@@ -7,8 +7,18 @@
     if(selected)indicator={x:selected.offsetLeft,width:selected.offsetWidth};
   }
   function schedule(){cancelAnimationFrame(frame);frame=requestAnimationFrame(measure)}
-  $effect(()=>{value;items;tick().then(schedule)});
-  onMount(()=>{observer=new ResizeObserver(schedule);observer.observe(root);schedule();return()=>{observer.disconnect();cancelAnimationFrame(frame)}});
+  function reveal(behavior='auto'){
+    if(!root?.closest('.contest-refined')||root.scrollWidth<=root.clientWidth+1)return;
+    const selected=root.querySelector('[aria-selected="true"]');
+    if(!selected)return;
+    const left=selected.offsetLeft-(root.clientWidth-selected.offsetWidth)/2;
+    const target=Math.max(0,Math.min(root.scrollWidth-root.clientWidth,left));
+    if(Math.abs(root.scrollLeft-target)<2)return;
+    if(behavior==='instant'||matchMedia('(prefers-reduced-motion: reduce)').matches)root.scrollLeft=target;
+    else root.scrollTo({left:target,behavior});
+  }
+  $effect(()=>{value;items;tick().then(()=>{schedule();reveal('auto')})});
+  onMount(()=>{observer=new ResizeObserver(()=>{schedule();reveal('auto')});observer.observe(root);schedule();requestAnimationFrame(()=>reveal('auto'));return()=>{observer.disconnect();cancelAnimationFrame(frame)}});
   async function choose(id){await onchange(id);await tick();if(!root?.isConnected)return;const selected=root.querySelector('[aria-selected="true"]'),behavior=matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth';if(selected){if(root.closest('.contest-refined'))root.scrollTo({left:selected.offsetLeft-(root.clientWidth-selected.offsetWidth)/2,behavior});else selected.scrollIntoView({block:'nearest',inline:'nearest',behavior})}schedule()}
   function keyboard(e,index){
     let next=index;

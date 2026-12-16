@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -24,6 +25,24 @@ var (
 	tucangImagePath  = regexp.MustCompile(`(?i)^/api/image/show/[a-z0-9_-]+$`)
 	steamImagePath   = regexp.MustCompile(`(?i)^/steam/apps/\d+/[a-z0-9._/-]+\.(?:jpe?g|png|gif|webp)$`)
 )
+
+const (
+	imageFetchTimeout   = 6 * time.Second
+	imageFailureBackoff = 15 * time.Second
+)
+
+var (
+	errImageHostUnavailable = errors.New("image host unavailable")
+	imageFetchFlights       sync.Map
+	imageFetchFailures      sync.Map
+	imageHostBackoff        sync.Map
+)
+
+type imageFetchFlight struct {
+	done chan struct{}
+	data []byte
+	err  error
+}
 
 func (s *Server) imageProxy(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
@@ -56,15 +75,16 @@ func (s *Server) imageProxy(w http.ResponseWriter, r *http.Request) {
 		writeImageResponse(w, r, data)
 		return
 	}
-
-	var data []byte
-	var err error
-	for _, candidate := range imageProxyFetchURLs(rawURL, parsed) {
-		data, err = fetchImage(r.Context(), candidate)
-		if err == nil {
-			break
+	if expired, ok := imageFetchFailures.Load(cachePath); ok && time.Now().Before(expired.(time.Time)) {
+		if cached, readErr := os.ReadFile(cachePath); readErr == nil && len(cached) > 0 {
+			writeImageResponse(w, r, cached)
+			return
 		}
+		writeImageProxyNotFound(w)
+		return
 	}
+
+	data, err := fetchImageShared(r.Context(), cachePath, imageProxyFetchURLs(rawURL, parsed))
 	if err != nil {
 		if cached, readErr := os.ReadFile(cachePath); readErr == nil && len(cached) > 0 {
 			writeImageResponse(w, r, cached)
@@ -73,9 +93,59 @@ func (s *Server) imageProxy(w http.ResponseWriter, r *http.Request) {
 		writeImageProxyNotFound(w)
 		return
 	}
-	// Cache failure is non-fatal: the proxy response is still valid.
-	_ = writeBytesAtomic(cachePath, data)
 	writeImageResponse(w, r, data)
+}
+
+func fetchImageShared(ctx context.Context, cachePath string, candidates []string) ([]byte, error) {
+	if expired, ok := imageFetchFailures.Load(cachePath); ok && time.Now().Before(expired.(time.Time)) {
+		return nil, errImageHostUnavailable
+	}
+	flight := &imageFetchFlight{done: make(chan struct{})}
+	current, loaded := imageFetchFlights.LoadOrStore(cachePath, flight)
+	if loaded {
+		wait := current.(*imageFetchFlight)
+		select {
+		case <-wait.done:
+			return wait.data, wait.err
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	var lastErr error
+	for _, candidate := range candidates {
+		parsed, ok := allowedImageURL(candidate)
+		if !ok || imageHostCooling(parsed.Hostname()) {
+			continue
+		}
+		data, err := fetchImage(context.Background(), candidate)
+		if err == nil {
+			imageHostBackoff.Delete(strings.ToLower(parsed.Hostname()))
+			// Cache failure is non-fatal: the proxy response is still valid.
+			_ = writeBytesAtomic(cachePath, data)
+			flight.data = data
+			imageFetchFailures.Delete(cachePath)
+			close(flight.done)
+			imageFetchFlights.Delete(cachePath)
+			return data, nil
+		}
+		lastErr = err
+		if errors.Is(err, errImageHostUnavailable) {
+			imageHostBackoff.Store(strings.ToLower(parsed.Hostname()), time.Now().Add(imageFailureBackoff))
+		}
+	}
+	if lastErr == nil {
+		lastErr = errImageHostUnavailable
+	}
+	flight.err = lastErr
+	imageFetchFailures.Store(cachePath, time.Now().Add(imageFailureBackoff))
+	close(flight.done)
+	imageFetchFlights.Delete(cachePath)
+	return nil, lastErr
+}
+
+func imageHostCooling(host string) bool {
+	until, ok := imageHostBackoff.Load(strings.ToLower(strings.TrimSpace(host)))
+	return ok && time.Now().Before(until.(time.Time))
 }
 
 // imageProxyFetchURLs keeps the public proxy contract stable while handling
@@ -141,17 +211,17 @@ func allowedImageURL(raw string) (*url.URL, bool) {
 }
 
 func fetchImage(ctx context.Context, rawURL string) ([]byte, error) {
-	requestCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	requestCtx, cancel := context.WithTimeout(ctx, imageFetchTimeout)
 	defer cancel()
 	request, err := http.NewRequestWithContext(requestCtx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, err
 	}
 	request.Header.Set("User-Agent", "VNFest/1.0 (https://map.vnfest.top; contact@vnfest.top)")
-	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{Timeout: imageFetchTimeout, CheckRedirect: safeImageRedirect}
 	response, err := client.Do(request)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %v", errImageHostUnavailable, err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
@@ -159,12 +229,25 @@ func fetchImage(ctx context.Context, rawURL string) ([]byte, error) {
 	}
 	data, err := io.ReadAll(io.LimitReader(response.Body, 10<<20+1))
 	if err != nil || len(data) == 0 || len(data) > 10<<20 {
+		if err != nil {
+			return nil, fmt.Errorf("%w: %v", errImageHostUnavailable, err)
+		}
 		return nil, errors.New("invalid image size")
 	}
 	if imageContentType(data) == "" {
 		return nil, errors.New("invalid image type")
 	}
 	return data, nil
+}
+
+func safeImageRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 4 {
+		return errors.New("too many image redirects")
+	}
+	if _, ok := allowedImageURL(req.URL.String()); !ok {
+		return errors.New("image redirect outside allowlist")
+	}
+	return nil
 }
 
 func imageContentType(data []byte) string {
@@ -235,4 +318,56 @@ func writeImageProxyNotFound(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusNotFound)
 	_, _ = io.WriteString(w, "image not found")
+}
+
+// Prewarm catalog covers without holding up the stage transition.
+var coverJobs = make(chan string, 512)
+var coverWorkers sync.Once
+var pendingCovers sync.Map
+
+func (s *Server) queueCover(proxy string) {
+	if !strings.HasPrefix(proxy, "/api/image_proxy.php?") {
+		return
+	}
+	q, err := url.Parse(proxy)
+	if err != nil {
+		return
+	}
+	raw := q.Query().Get("url")
+	u, ok := allowedImageURL(raw)
+	if !ok || u.Scheme != "https" || (u.Host != "t.vndb.org" && u.Host != "lain.bgm.tv") {
+		return
+	}
+	hash := sha256.Sum256([]byte(raw))
+	path := filepath.Join(s.cfg.DataDir, "cache", "images", hex.EncodeToString(hash[:])+".img")
+	if _, exists := pendingCovers.LoadOrStore(path, raw); exists {
+		return
+	}
+	coverWorkers.Do(func() {
+		for i := 0; i < 3; i++ {
+			go func() {
+				for file := range coverJobs {
+					if src, ok := pendingCovers.Load(file); ok {
+						if _, err := readFreshBytes(file, 24*time.Hour); err != nil {
+							if parsed, valid := allowedImageURL(src.(string)); valid && !imageHostCooling(parsed.Hostname()) {
+								if data, err := fetchImage(context.Background(), src.(string)); err == nil {
+									if os.MkdirAll(filepath.Dir(file), 0755) == nil {
+										_ = writeBytesAtomic(file, data)
+									}
+								} else if errors.Is(err, errImageHostUnavailable) {
+									imageHostBackoff.Store(strings.ToLower(parsed.Hostname()), time.Now().Add(imageFailureBackoff))
+								}
+							}
+						}
+						pendingCovers.Delete(file)
+					}
+				}
+			}()
+		}
+	})
+	select {
+	case coverJobs <- path:
+	default:
+		pendingCovers.Delete(path)
+	}
 }

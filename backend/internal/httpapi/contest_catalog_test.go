@@ -23,15 +23,15 @@ func TestContestCatalogPaginationDetailsAndCanonicalImages(t *testing.T) {
 		switch r.URL.Path {
 		case "/v0/search/characters":
 			bgmOffset = r.URL.Query().Get("offset")
-			w.Write([]byte(`{"total":30,"data":[{"id":42,"name":"Original","name_cn":"角色","images":{"small":"http://lain.bgm.tv/pic/crt/s/a.jpg","medium":"http://lain.bgm.tv/pic/crt/m/a.jpg","large":"http://lain.bgm.tv/pic/crt/l/a.jpg"}}]}`))
+			w.Write([]byte(`{"total":30,"data":[{"id":42,"name":"Original","name_cn":"角色","summary":"[b]角色简介[/b]","gender":"female","birth_mon":2,"birth_day":3,"blood_type":"O","infobox":[{"key":"简体中文名","value":"角色"},{"key":"性别","value":"女"},{"key":"生日","value":"2月3日"},{"key":"血型","value":"O型"},{"key":"身高","value":"159cm"},{"key":"体重","value":"47kg"}],"images":{"small":"http://lain.bgm.tv/pic/crt/s/a.jpg","medium":"http://lain.bgm.tv/pic/crt/m/a.jpg","large":"http://lain.bgm.tv/pic/crt/l/a.jpg"}}]}`))
 		case "/v0/search/subjects":
-			w.Write([]byte(`{"total":1,"data":[{"id":43,"type":4,"name":"Game","images":{"medium":"http://lain.bgm.tv/pic/cover/m/b.jpg"}}]}`))
+			w.Write([]byte(`{"total":1,"data":[{"id":43,"type":4,"name":"Game","summary":"作品简介","date":"2020-01-01","images":{"medium":"http://lain.bgm.tv/pic/cover/m/b.jpg"},"infobox":[{"key":"平台","value":"PC"},{"key":"开发","value":[{"v":"开发商A"},{"v":"开发商B"}]}],"rating":{"score":7.8}}]}`))
 		case "/v0/characters/42":
-			w.Write([]byte(`{"id":42,"name":"Original","name_cn":"角色","images":{"small":"http://lain.bgm.tv/pic/crt/s/a.jpg","medium":"http://lain.bgm.tv/pic/crt/m/a.jpg","large":"http://lain.bgm.tv/pic/crt/l/a.jpg"}}`))
+			w.Write([]byte(`{"id":42,"name":"Original","summary":"[b]角色简介[/b]","gender":"female","birth_mon":2,"birth_day":3,"blood_type":"O","infobox":[{"key":"简体中文名","value":"角色"},{"key":"性别","value":"女"},{"key":"生日","value":"2月3日"},{"key":"血型","value":"O型"},{"key":"身高","value":"159cm"},{"key":"体重","value":"47kg"}],"images":{"small":"http://lain.bgm.tv/pic/crt/s/a.jpg","medium":"http://lain.bgm.tv/pic/crt/m/a.jpg","large":"http://lain.bgm.tv/pic/crt/l/a.jpg"}}`))
 		case "/v0/characters/42/subjects":
 			w.Write([]byte(`[{"id":43,"type":4,"name":"Game","name_cn":"关联游戏"}]`))
 		case "/v0/subjects/43":
-			w.Write([]byte(`{"id":43,"type":4,"name":"Game","images":{"medium":"http://lain.bgm.tv/pic/cover/m/b.jpg"}}`))
+			w.Write([]byte(`{"id":43,"type":4,"name":"Game","summary":"作品简介","date":"2020-01-01","images":{"medium":"http://lain.bgm.tv/pic/cover/m/b.jpg"},"infobox":[{"key":"平台","value":"PC"},{"key":"开发","value":[{"v":"开发商A"},{"v":"开发商B"}]}],"rating":{"score":7.8}}`))
 		case "/character", "/vn":
 			var body map[string]any
 			if json.NewDecoder(r.Body).Decode(&body) != nil {
@@ -45,9 +45,9 @@ func TestContestCatalogPaginationDetailsAndCanonicalImages(t *testing.T) {
 				if strings.Contains(stringValue(body["fields"]), "thumbnail") {
 					t.Error("character query asked for unsupported thumbnail")
 				}
-				w.Write([]byte(`{"more":true,"results":[{"id":"c9","name":"VN Character","original":"原名","aliases":["别名"],"image":{"url":"https://t.vndb.org/ch/9.jpg"},"vns":[{"id":"v10","title":"Game","titles":[{"lang":"zh-Hans","title":"关联游戏"}],"spoiler":0},{"id":"v11","title":"Spoiler","spoiler":2}]}]}`))
+				w.Write([]byte(`{"more":true,"results":[{"id":"c9","name":"VN Character","original":"原名","aliases":["别名"],"description":"[b]角色简介[/b][spoiler]隐藏[/spoiler]","gender":["f","f"],"birthday":[5,1],"age":17,"height":154,"weight":42,"blood_type":"o","image":{"url":"https://t.vndb.org/ch/9.jpg"},"vns":[{"id":"v10","title":"Game","titles":[{"lang":"zh-Hans","title":"关联游戏"}],"spoiler":0},{"id":"v11","title":"Spoiler","spoiler":2}]}]}`))
 			} else {
-				w.Write([]byte(`{"more":true,"results":[{"id":"v10","title":"Game","alttitle":"原作名","titles":[{"lang":"zh-Hant","title":"繁體名稱"},{"lang":"zh-Hans","title":"简体名称"}],"developers":[{"name":"开发商"}],"released":"2020-01-01","image":{"thumbnail":"https://t.vndb.org/cv.t/10.jpg","url":"https://t.vndb.org/cv/10.jpg"}}]}`))
+				w.Write([]byte(`{"more":true,"results":[{"id":"v10","title":"Game","description":"[b]作品简介[/b][spoiler]hidden[/spoiler]","alttitle":"原作名","titles":[{"lang":"zh-Hant","title":"繁體名稱"},{"lang":"zh-Hans","title":"简体名称"}],"developers":[{"name":"开发商"}],"released":"2020-01-01","platforms":["win","web"],"languages":["en","ja","zh-Hans"],"length_minutes":905,"rating":75,"image":{"thumbnail":"https://t.vndb.org/cv.t/10.jpg","url":"https://t.vndb.org/cv/10.jpg"}}]}`))
 			}
 		default:
 			w.WriteHeader(404)
@@ -83,6 +83,18 @@ func TestContestCatalogPaginationDetailsAndCanonicalImages(t *testing.T) {
 		if pair.provider == "vndb" && pair.kind == "work" && (item.Title != "简体名称" || item.Original != "原作名" || len(item.Developers) != 1) {
 			t.Fatal("lost work metadata", item)
 		}
+		if pair.provider == "bangumi" && pair.kind == "work" && (len(item.Fields) != 4 || item.Fields[0].Label != "发行日期" || item.Fields[3].Value != "7.8 / 10") {
+			t.Fatalf("lost bangumi detail fields: %+v", item.Fields)
+		}
+		if pair.provider == "bangumi" && pair.kind == "character" && (item.Title != "角色" || item.Summary != "角色简介" || len(item.Fields) != 5 || item.Fields[2].Value != "O型") {
+			t.Fatalf("lost bangumi character fields: %+v %q", item, item.Summary)
+		}
+		if pair.provider == "vndb" && pair.kind == "work" && (len(item.Fields) != 6 || item.Fields[1].Value != "Windows / 网页" || item.Fields[2].Value != "英语 / 日语 / 简体中文" || item.Fields[4].Value != "905 分钟" || item.Fields[5].Value != "7.5 / 10") {
+			t.Fatalf("lost VNDB detail fields: %+v", item.Fields)
+		}
+		if pair.provider == "vndb" && pair.kind == "character" && (item.Summary != "角色简介" || len(item.Fields) != 6 || item.Fields[0].Value != "女" || item.Fields[1].Value != "5月1日" || item.Fields[5].Value != "O型") {
+			t.Fatalf("lost VNDB character fields: %+v %q", item, item.Summary)
+		}
 		if pair.provider == "vndb" && pair.kind == "character" && (len(item.Works) != 1 || item.Work != "关联游戏") {
 			t.Fatal("lost safe relationship", item)
 		}
@@ -102,8 +114,21 @@ func TestContestCatalogPaginationDetailsAndCanonicalImages(t *testing.T) {
 		if source.Provider == "bangumi_character" && x.Work != "关联游戏" {
 			t.Fatal("Bangumi relationship lost", x)
 		}
+		if source.Provider == "bangumi_character" && x.Title != "角色" {
+			t.Fatalf("Bangumi infobox Chinese name lost: %+v", x)
+		}
 		before := calls
-		if _, err := s.contestCatalogEntry(request, source.Provider, source.ID); err != nil || calls != before {
+		detail, err := s.contestCatalogEntry(request, source.Provider, source.ID)
+		if (source.Provider == "vndb_vn" || source.Provider == "bangumi_subject") && detail.Summary != "作品简介" {
+			t.Fatalf("unexpected work summary for %s: %q", source.Provider, detail.Summary)
+		}
+		if source.Provider == "bangumi_character" && (detail.Summary != "角色简介" || len(detail.Fields) != 5) {
+			t.Fatalf("lost Bangumi character detail: %+v %q", detail, detail.Summary)
+		}
+		if source.Provider == "vndb_character" && (detail.Summary != "角色简介" || len(detail.Fields) != 6 || detail.Fields[2].Value != "17 岁" || detail.Fields[3].Value != "154 cm" || detail.Fields[5].Value != "O型") {
+			t.Fatalf("lost VNDB character detail: %+v %q", detail, detail.Summary)
+		}
+		if err != nil || calls != before {
 			t.Fatal("detail cache missed", err)
 		}
 	}
@@ -133,7 +158,7 @@ func TestContestCatalogCacheExpiryAndImageGuards(t *testing.T) {
 	if !s.contestCatalogCached(context.Background(), key, &got) {
 		t.Fatal("cache miss")
 	}
-	file := "cache/contests/" + contestHash("catalog-v3:"+s.bangumiAPIURL()+":"+s.cfg.VNDBAPIURL+":"+key) + ".json"
+	file := "cache/contests/" + contestHash("catalog-v6:"+s.bangumiAPIURL()+":"+s.cfg.VNDBAPIURL+":"+key) + ".json"
 	if err := s.files.WriteJSONAtomic(context.Background(), file, map[string]any{"expires": time.Now().Unix() - 1, "data": page}); err != nil {
 		t.Fatal(err)
 	}
@@ -156,4 +181,99 @@ func TestContestCatalogCacheExpiryAndImageGuards(t *testing.T) {
 	if contestVnTitle(row) != "Main" {
 		t.Fatal("main fallback")
 	}
+}
+
+func TestContestCatalogQueriesProvidersConcurrently(t *testing.T) {
+	t.Setenv("VNFEST_CONTESTS_ENABLED", "true")
+	s := multiDeviceFixture(t, "super_admin")
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(300 * time.Millisecond)
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/v0/search/subjects":
+			w.Write([]byte(`{"total":1,"data":[{"id":43,"name":"Bangumi 作品","type":4,"images":{"medium":"https://lain.bgm.tv/pic/cover/m/a.jpg"}}]}`))
+		case "/vn":
+			w.Write([]byte(`{"results":[{"id":"v10","title":"VNDB 作品","image":{"url":"https://t.vndb.org/cv/10.jpg"}}]}`))
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer upstream.Close()
+	s.cfg.BangumiAPIURL = upstream.URL
+	s.cfg.VNDBAPIURL = upstream.URL
+	previousWait := contestCatalogSearchWait
+	contestCatalogSearchWait = 2 * time.Second
+	defer func() { contestCatalogSearchWait = previousWait }()
+
+	started := time.Now()
+	res := contestTestRequest(s, "GET", "catalog/search?type=work&keyword=parallel", nil, nil)
+	elapsed := time.Since(started)
+	if res.Code != 200 {
+		t.Fatal(res.Body.String())
+	}
+	if elapsed >= 540*time.Millisecond {
+		t.Fatalf("providers were not queried concurrently: %s", elapsed)
+	}
+	var doc struct {
+		Data struct {
+			Items   []contestCatalogItem `json:"items"`
+			Sources map[string]string    `json:"sources"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(res.Body.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Data.Items) != 2 || doc.Data.Sources["bangumi"] != "ok" || doc.Data.Sources["vndb"] != "ok" {
+		t.Fatalf("unexpected combined response: %s", res.Body.String())
+	}
+	if doc.Data.Items[0].Sources[0].Provider != "bangumi_subject" || doc.Data.Items[1].Sources[0].Provider != "vndb_vn" {
+		t.Fatalf("provider order changed: %+v", doc.Data.Items)
+	}
+}
+
+func TestContestCatalogReturnsAvailableProviderBeforeSlowSource(t *testing.T) {
+	t.Setenv("VNFEST_CONTESTS_ENABLED", "true")
+	s := multiDeviceFixture(t, "super_admin")
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/v0/search/subjects":
+			time.Sleep(600 * time.Millisecond)
+			w.Write([]byte(`{"total":1,"data":[{"id":43,"name":"Slow","type":4}]}`))
+		case "/vn":
+			w.Write([]byte(`{"results":[{"id":"v10","title":"Fast VNDB","image":{"url":"https://t.vndb.org/cv/10.jpg"}}]}`))
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer upstream.Close()
+	s.cfg.BangumiAPIURL = upstream.URL
+	s.cfg.VNDBAPIURL = upstream.URL
+	previousWait := contestCatalogSearchWait
+	contestCatalogSearchWait = 70 * time.Millisecond
+	defer func() { contestCatalogSearchWait = previousWait }()
+
+	started := time.Now()
+	res := contestTestRequest(s, "GET", "catalog/search?type=work&keyword=soft-deadline", nil, nil)
+	elapsed := time.Since(started)
+	if res.Code != 200 {
+		t.Fatal(res.Body.String())
+	}
+	if elapsed >= 350*time.Millisecond {
+		t.Fatalf("slow provider held the response: %s", elapsed)
+	}
+	var doc struct {
+		Data struct {
+			Items   []contestCatalogItem `json:"items"`
+			Sources map[string]string    `json:"sources"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(res.Body.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Data.Sources["bangumi"] != "timeout" || doc.Data.Sources["vndb"] != "ok" || len(doc.Data.Items) != 1 || doc.Data.Items[0].Title != "Fast VNDB" {
+		t.Fatalf("partial response mismatch: %s", res.Body.String())
+	}
+	// Allow the bounded background provider call to finish and populate its cache.
+	time.Sleep(650 * time.Millisecond)
 }

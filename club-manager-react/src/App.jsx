@@ -284,13 +284,20 @@ export default function App() {
             /* Switching club must remount the active module so no data from the
                previous club survives; an explicit refresh keeps the module
                mounted and pushes a new refreshToken instead. */
-            selectClub: (key) => setSelectedKey(key),
+            selectClub: (key) => {
+              const url = new URL(window.location.href);
+              if (url.searchParams.has('event')) {
+                url.searchParams.delete('event');
+                window.history.replaceState(null, '', url);
+              }
+              setSelectedKey(key);
+            },
             switchTab, refresh, toggleTheme,
           }}
         >
           <Suspense fallback={<div className="cm-tab-loading"><Spin /></div>}>
             {/* Remounting on tab/club change replays the page-enter transition. */}
-            <div className="cm-page-enter" data-contest={activeTab === 'vote_projects' ? 'true' : undefined} key={`${activeTab}:${selectedKey}`}>
+            <div className="cm-page-enter" key={`${activeTab}:${selectedKey}`}>
               <ActiveTab mode={activeTab} />
             </div>
           </Suspense>

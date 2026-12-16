@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -15,18 +16,33 @@ import (
 
 const contestCatalogPageSize = 12
 
+var contestCatalogSearchWait = 1800 * time.Millisecond
+
+const contestCatalogProviderBudget = 13 * time.Second
+
+var (
+	contestSpoiler = regexp.MustCompile(`(?is)\[spoiler\].*?(?:\[/spoiler\]|$)`)
+	contestMarkup  = regexp.MustCompile(`(?i)\[/?(?:url|b|i|u|s|quote|raw)(?:=[^\]\r\n]*)?\]`)
+)
+
 type contestCatalogWork struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
 	URL   string `json:"url"`
 }
+type contestCatalogField struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
 type contestCatalogItem struct {
 	contest.Entry
-	Aliases       []string             `json:"aliases,omitempty"`
-	Works         []contestCatalogWork `json:"works,omitempty"`
-	Developers    []string             `json:"developers,omitempty"`
-	Released      string               `json:"released,omitempty"`
-	RelatedStatus string               `json:"related_status,omitempty"`
+	Summary       string                `json:"summary,omitempty"`
+	Aliases       []string              `json:"aliases,omitempty"`
+	Works         []contestCatalogWork  `json:"works,omitempty"`
+	Developers    []string              `json:"developers,omitempty"`
+	Released      string                `json:"released,omitempty"`
+	Fields        []contestCatalogField `json:"fields,omitempty"`
+	RelatedStatus string                `json:"related_status,omitempty"`
 }
 type contestCatalogPage struct {
 	Items   []contestCatalogItem `json:"items"`
@@ -43,11 +59,11 @@ func (s *Server) contestCatalogCached(ctx context.Context, key string, out any) 
 		Expires int64           `json:"expires"`
 		Data    json.RawMessage `json:"data"`
 	}
-	return s.files.ReadJSON(ctx, "cache/contests/"+contestHash("catalog-v3:"+s.bangumiAPIURL()+":"+s.cfg.VNDBAPIURL+":"+key)+".json", &record) == nil && record.Expires > time.Now().Unix() && json.Unmarshal(record.Data, out) == nil
+	return s.files.ReadJSON(ctx, "cache/contests/"+contestHash("catalog-v6:"+s.bangumiAPIURL()+":"+s.cfg.VNDBAPIURL+":"+key)+".json", &record) == nil && record.Expires > time.Now().Unix() && json.Unmarshal(record.Data, out) == nil
 }
 func (s *Server) contestCatalogCache(ctx context.Context, key string, data any) {
 	if s.files != nil {
-		_ = s.files.WriteJSONAtomic(ctx, "cache/contests/"+contestHash("catalog-v3:"+s.bangumiAPIURL()+":"+s.cfg.VNDBAPIURL+":"+key)+".json", map[string]any{"expires": time.Now().Add(5 * time.Minute).Unix(), "data": data})
+		_ = s.files.WriteJSONAtomic(ctx, "cache/contests/"+contestHash("catalog-v6:"+s.bangumiAPIURL()+":"+s.cfg.VNDBAPIURL+":"+key)+".json", map[string]any{"expires": time.Now().Add(5 * time.Minute).Unix(), "data": data})
 	}
 }
 
@@ -99,7 +115,7 @@ func contestImages(item *contestCatalogItem, small, medium, large string) {
 	item.ImageLarge = firstValid(large, medium, small)
 }
 func contestVnTitle(row map[string]any) string {
-	for _, language := range []string{"zh-Hans", "zh-Hant"} {
+	for _, language := range []string{"zh-Hans", "zh-Hant", "zh", "ja"} {
 		for _, value := range anySlice(row["titles"]) {
 			if title, ok := value.(map[string]any); ok && stringValue(title["lang"]) == language && strings.TrimSpace(stringValue(title["title"])) != "" {
 				return stringValue(title["title"])
@@ -123,6 +139,165 @@ func contestUniqueStrings(values []string, limit int) []string {
 	}
 	return result
 }
+func contestCatalogAddField(item *contestCatalogItem, label, value string) {
+	if value = strings.TrimSpace(value); value != "" {
+		item.Fields = append(item.Fields, contestCatalogField{Label: label, Value: value})
+	}
+}
+func contestPlainText(raw string) string {
+	cleaned := contestSpoiler.ReplaceAllString(raw, "")
+	cleaned = contestMarkup.ReplaceAllString(cleaned, "")
+	return strings.TrimSpace(cleaned)
+}
+func contestScalarText(value any) string {
+	switch item := value.(type) {
+	case string:
+		return strings.TrimSpace(item)
+	case float64:
+		return strconv.FormatFloat(item, 'f', -1, 64)
+	case float32:
+		return strconv.FormatFloat(float64(item), 'f', -1, 32)
+	case int:
+		return strconv.Itoa(item)
+	case int64:
+		return strconv.FormatInt(item, 10)
+	}
+	return ""
+}
+func contestFloatValue(value any) float64 {
+	switch item := value.(type) {
+	case float64:
+		return item
+	case float32:
+		return float64(item)
+	case int:
+		return float64(item)
+	case int64:
+		return float64(item)
+	case string:
+		parsed, _ := strconv.ParseFloat(strings.TrimSpace(item), 64)
+		return parsed
+	}
+	return 0
+}
+func contestBangumiInfoboxValue(value any) string {
+	if text, ok := value.(string); ok {
+		return strings.TrimSpace(text)
+	}
+	parts := []string{}
+	for _, entry := range anySlice(value) {
+		row, ok := entry.(map[string]any)
+		if !ok {
+			continue
+		}
+		if text := firstNonEmpty(stringValue(row["v"]), stringValue(row["value"])); text != "" {
+			parts = append(parts, text)
+		}
+	}
+	return strings.Join(parts, " / ")
+}
+func contestBangumiInfoboxFields(row map[string]any) map[string]string {
+	fields := map[string]string{}
+	for _, entry := range anySlice(row["infobox"]) {
+		field, ok := entry.(map[string]any)
+		if !ok {
+			continue
+		}
+		key := strings.TrimSpace(stringValue(field["key"]))
+		if key == "" {
+			continue
+		}
+		if _, exists := fields[key]; !exists {
+			if value := contestBangumiInfoboxValue(field["value"]); value != "" {
+				fields[key] = value
+			}
+		}
+	}
+	return fields
+}
+func contestBangumiGender(value string) string {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "male", "男":
+		return "男"
+	case "female", "女":
+		return "女"
+	case "other", "其他":
+		return "其他"
+	}
+	return strings.TrimSpace(value)
+}
+func contestBangumiBirthday(row map[string]any) string {
+	year, month, day := int64Value(row["birth_year"]), int64Value(row["birth_mon"]), int64Value(row["birth_day"])
+	if month < 1 || month > 12 || day < 1 || day > 31 {
+		return ""
+	}
+	if year > 0 {
+		return fmt.Sprintf("%d年%d月%d日", year, month, day)
+	}
+	return fmt.Sprintf("%d月%d日", month, day)
+}
+func contestBloodType(value string) string {
+	normalized := strings.ToUpper(strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(value), "型")))
+	switch normalized {
+	case "A", "B", "AB", "O":
+		return normalized + "型"
+	}
+	return strings.TrimSpace(value)
+}
+
+var contestVndbGenderNames = map[string]string{
+	"m": "男",
+	"f": "女",
+	"b": "双性",
+	"n": "无性别",
+	"o": "其他",
+	"a": "不明确",
+}
+
+func contestVndbGender(row map[string]any) string {
+	for _, key := range []string{"gender", "sex"} {
+		for _, code := range stringSlice(row[key], 2) {
+			if label := contestVndbGenderNames[strings.ToLower(strings.TrimSpace(code))]; label != "" {
+				return label
+			}
+		}
+	}
+	return ""
+}
+func contestVndbBirthday(row map[string]any) string {
+	values := anySlice(row["birthday"])
+	if len(values) >= 2 {
+		month, day := int64Value(values[0]), int64Value(values[1])
+		if month >= 1 && month <= 12 && day >= 1 && day <= 31 {
+			return fmt.Sprintf("%d月%d日", month, day)
+		}
+	}
+	return contestScalarText(row["birthday"])
+}
+func contestDisplayCodes(codes []string, labels map[string]string) string {
+	names := make([]string, 0, len(codes))
+	for _, code := range codes {
+		name := strings.TrimSpace(labels[code])
+		if name == "" {
+			name = strings.TrimSpace(code)
+		}
+		if name != "" {
+			names = append(names, name)
+		}
+	}
+	return strings.Join(contestUniqueStrings(names, 32), " / ")
+}
+
+var contestVndbPlatformNames = map[string]string{
+	"win": "Windows", "mac": "macOS", "lin": "Linux", "and": "Android", "ios": "iOS",
+	"web": "网页", "swi": "Nintendo Switch", "ps4": "PS4", "ps5": "PS5", "psv": "PS Vita",
+	"psp": "PSP", "drc": "Dreamcast", "ps2": "PS2", "ps3": "PS3",
+}
+var contestVndbLanguageNames = map[string]string{
+	"ja": "日语", "en": "英语", "zh": "中文", "zh-Hans": "简体中文", "zh-Hant": "繁体中文",
+	"ko": "韩语", "fr": "法语", "de": "德语", "es": "西班牙语", "ru": "俄语",
+}
+
 func contestBangumiItem(kind string, row map[string]any) (contestCatalogItem, bool) {
 	if kind == "work" && int64Value(row["type"]) != 4 {
 		return contestCatalogItem{}, false
@@ -135,7 +310,19 @@ func contestBangumiItem(kind string, row map[string]any) (contestCatalogItem, bo
 	if !valid {
 		return contestCatalogItem{}, false
 	}
-	item := contestCatalogItem{Entry: contest.Entry{Title: firstNonEmpty(stringValue(row["name_cn"]), stringValue(row["name"])), Original: stringValue(row["name"]), Sources: []contest.Source{{Provider: provider, ID: id, URL: contestSourceLink(provider, id)}}}, Released: stringValue(row["date"])}
+	infobox := contestBangumiInfoboxFields(row)
+	title := firstNonEmpty(stringValue(row["name_cn"]), stringValue(row["name"]))
+	if kind == "character" {
+		title = firstNonEmpty(stringValue(row["name_cn"]), infobox["简体中文名"], stringValue(row["name"]))
+	}
+	item := contestCatalogItem{
+		Entry: contest.Entry{
+			Title: title, Original: stringValue(row["name"]),
+			Sources: []contest.Source{{Provider: provider, ID: id, URL: contestSourceLink(provider, id)}},
+		},
+		Summary:  contestPlainText(stringValue(row["summary"])),
+		Released: stringValue(row["date"]),
+	}
 	images, _ := row["images"].(map[string]any)
 	contestImages(&item, firstNonEmpty(stringValue(images["small"]), stringValue(images["grid"])), firstNonEmpty(stringValue(images["medium"]), stringValue(images["common"])), stringValue(images["large"]))
 	aliases := stringSlice(row["aliases"], 8)
@@ -152,6 +339,26 @@ func contestBangumiItem(kind string, row map[string]any) (contestCatalogItem, bo
 		}
 	}
 	item.Aliases = contestUniqueStrings(aliases, 8)
+	if kind == "work" {
+		contestCatalogAddField(&item, "发行日期", item.Released)
+		for _, key := range []string{"平台", "游戏类型", "开发", "发行", "剧本", "原画", "音乐"} {
+			contestCatalogAddField(&item, key, infobox[key])
+		}
+		if rating, ok := row["rating"].(map[string]any); ok {
+			if score := contestFloatValue(rating["score"]); score > 0 {
+				contestCatalogAddField(&item, "Bangumi 评分", fmt.Sprintf("%.1f / 10", score))
+			}
+		}
+	} else {
+		gender := firstNonEmpty(infobox["性别"], contestBangumiGender(stringValue(row["gender"])))
+		birthday := firstNonEmpty(infobox["生日"], contestBangumiBirthday(row))
+		blood := firstNonEmpty(infobox["血型"], contestBloodType(contestScalarText(row["blood_type"])))
+		contestCatalogAddField(&item, "性别", gender)
+		contestCatalogAddField(&item, "生日", birthday)
+		contestCatalogAddField(&item, "血型", blood)
+		contestCatalogAddField(&item, "身高", infobox["身高"])
+		contestCatalogAddField(&item, "体重", infobox["体重"])
+	}
 	return item, strings.TrimSpace(item.Title) != ""
 }
 func contestVndbItem(kind string, row map[string]any) (contestCatalogItem, bool) {
@@ -163,7 +370,12 @@ func contestVndbItem(kind string, row map[string]any) (contestCatalogItem, bool)
 	if !valid {
 		return contestCatalogItem{}, false
 	}
-	item := contestCatalogItem{Entry: contest.Entry{Sources: []contest.Source{{Provider: provider, ID: id, URL: contestSourceLink(provider, id)}}}, Aliases: contestUniqueStrings(stringSlice(row["aliases"], 8), 8), Released: stringValue(row["released"])}
+	item := contestCatalogItem{
+		Entry:    contest.Entry{Sources: []contest.Source{{Provider: provider, ID: id, URL: contestSourceLink(provider, id)}}},
+		Aliases:  contestUniqueStrings(stringSlice(row["aliases"], 8), 8),
+		Summary:  contestPlainText(stringValue(row["description"])),
+		Released: stringValue(row["released"]),
+	}
 	if kind == "work" {
 		item.Title = contestVnTitle(row)
 		item.Original = firstNonEmpty(stringValue(row["alttitle"]), stringValue(row["title"]))
@@ -173,9 +385,22 @@ func contestVndbItem(kind string, row map[string]any) (contestCatalogItem, bool)
 			}
 		}
 		item.Developers = contestUniqueStrings(item.Developers, 3)
+		contestCatalogAddField(&item, "首次发行", item.Released)
+		contestCatalogAddField(&item, "平台", contestDisplayCodes(stringSlice(row["platforms"], 32), contestVndbPlatformNames))
+		contestCatalogAddField(&item, "可用语言", contestDisplayCodes(stringSlice(row["languages"], 32), contestVndbLanguageNames))
+		contestCatalogAddField(&item, "开发", strings.Join(item.Developers, " / "))
+		if minutes := int64Value(row["length_minutes"]); minutes > 0 {
+			contestCatalogAddField(&item, "平均游玩时长", fmt.Sprintf("%d 分钟", minutes))
+		}
+		if rating := contestFloatValue(row["rating"]); rating > 0 {
+			contestCatalogAddField(&item, "VNDB 评分", fmt.Sprintf("%.1f / 10", rating/10))
+		}
 	} else {
-		item.Title = stringValue(row["name"])
-		item.Original = stringValue(row["original"])
+		item.Original = strings.TrimSpace(stringValue(row["original"]))
+		item.Title = firstNonEmpty(item.Original, stringValue(row["name"]))
+		if name := stringValue(row["name"]); name != item.Title {
+			item.Aliases = contestUniqueStrings(append([]string{name}, item.Aliases...), 9)
+		}
 		seen := map[string]bool{}
 		for _, value := range anySlice(row["vns"]) {
 			if work, ok := value.(map[string]any); ok && int64Value(work["spoiler"]) == 0 {
@@ -189,6 +414,18 @@ func contestVndbItem(kind string, row map[string]any) (contestCatalogItem, bool)
 				}
 			}
 		}
+		contestCatalogAddField(&item, "性别", contestVndbGender(row))
+		contestCatalogAddField(&item, "生日", contestVndbBirthday(row))
+		if age := int64Value(row["age"]); age > 0 {
+			contestCatalogAddField(&item, "年龄", fmt.Sprintf("%d 岁", age))
+		}
+		if height := int64Value(row["height"]); height > 0 {
+			contestCatalogAddField(&item, "身高", fmt.Sprintf("%d cm", height))
+		}
+		if weight := int64Value(row["weight"]); weight > 0 {
+			contestCatalogAddField(&item, "体重", fmt.Sprintf("%d kg", weight))
+		}
+		contestCatalogAddField(&item, "血型", contestBloodType(contestScalarText(row["blood_type"])))
 	}
 	if len(item.Works) > 0 {
 		item.Work = item.Works[0].Title
@@ -199,10 +436,10 @@ func contestVndbItem(kind string, row map[string]any) (contestCatalogItem, bool)
 }
 func contestVndbCatalogFields(kind string) string {
 	if kind == "work" {
-		return "title,alttitle,titles.lang,titles.title,aliases,image.url,image.thumbnail,developers.name,released"
+		return "title,alttitle,titles.lang,titles.title,aliases,image.url,image.thumbnail,developers.name,released,description,platforms,languages,length_minutes,rating"
 	}
 	// Character images explicitly do not support thumbnail fields in Kana.
-	return "name,original,aliases,image.url,vns.id,vns.title,vns.titles.lang,vns.titles.title,vns.spoiler"
+	return "name,original,aliases,description,gender,sex,birthday,age,height,weight,blood_type,image.url,vns.id,vns.title,vns.titles.lang,vns.titles.title,vns.spoiler"
 }
 func (s *Server) contestCatalogProvider(r *http.Request, provider, kind, keyword string, page int) contestCatalogPage {
 	key := fmt.Sprintf("search:%s:%s:%s:%d", provider, kind, strings.ToLower(keyword), page)
@@ -300,14 +537,48 @@ func (s *Server) contestCatalog(w http.ResponseWriter, r *http.Request) {
 		contestError(w, 400, "invalid_search", fmt.Errorf("请输入关键词并选择有效来源"))
 		return
 	}
+	sources := []string{"bangumi", "vndb"}
+	if provider != "" {
+		sources = []string{provider}
+	}
+	type providerResult struct {
+		source string
+		page   contestCatalogPage
+	}
+	results := make(chan providerResult, len(sources))
+	base := r.Clone(context.WithoutCancel(r.Context()))
+	for _, source := range sources {
+		go func(source string) {
+			ctx, cancel := context.WithTimeout(base.Context(), contestCatalogProviderBudget)
+			defer cancel()
+			results <- providerResult{
+				source: source,
+				page:   s.contestCatalogProvider(base.Clone(ctx), source, kind, keyword, page),
+			}
+		}(source)
+	}
+	received := make(map[string]contestCatalogPage, len(sources))
+	timer := time.NewTimer(contestCatalogSearchWait)
+	defer timer.Stop()
+collect:
+	for len(received) < len(sources) {
+		select {
+		case result := <-results:
+			received[result.source] = result.page
+		case <-timer.C:
+			break collect
+		case <-r.Context().Done():
+			break collect
+		}
+	}
 	items := []contestCatalogItem{}
 	states := map[string]string{}
 	pagination := map[string]any{}
-	for _, source := range []string{"bangumi", "vndb"} {
-		if provider != "" && provider != source {
-			continue
+	for _, source := range sources {
+		result, ok := received[source]
+		if !ok {
+			result = contestCatalogPage{Items: []contestCatalogItem{}, Status: "timeout", Page: page}
 		}
-		result := s.contestCatalogProvider(r, source, kind, keyword, page)
 		items = append(items, result.Items...)
 		states[source] = result.Status
 		pagination[source] = map[string]any{"page": result.Page, "has_more": result.HasMore}
@@ -319,7 +590,7 @@ func (s *Server) contestCatalogEntry(r *http.Request, provider, rawID string) (c
 	if !valid {
 		return contestCatalogItem{}, fmt.Errorf("来源条目无效")
 	}
-	key := "detail:" + provider + ":" + id
+	key := "detail:v5:" + provider + ":" + id
 	var item contestCatalogItem
 	if s.contestCatalogCached(r.Context(), key, &item) {
 		return item, nil
@@ -368,11 +639,12 @@ func (s *Server) contestCatalogEntry(r *http.Request, provider, rawID string) (c
 			}
 		}
 	} else {
+		fields := contestVndbCatalogFields(kind)
 		endpoint := "character"
 		if kind == "work" {
 			endpoint = "vn"
 		}
-		response := s.vndbRequest(r.Context(), endpoint, map[string]any{"filters": []any{"id", "=", id}, "fields": contestVndbCatalogFields(kind), "results": 1})
+		response := s.vndbRequest(r.Context(), endpoint, map[string]any{"filters": []any{"id", "=", id}, "fields": fields, "results": 1})
 		if response.Err != nil || response.Status != 200 || response.Data == nil {
 			return item, fmt.Errorf("暂时无法核验 VNDB 条目")
 		}

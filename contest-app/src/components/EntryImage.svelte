@@ -2,8 +2,16 @@
  import {onMount,tick} from 'svelte';
  let {entry,variant='list',preview=true}=$props();
  let loaded=$state(false),failed=$state(false),open=$state(false),large=$state(''),largeFailed=$state(false),dialog,controller,returnFocus;
- let image=$derived(['ballot-image','detail-cover'].includes(variant)?entry?.image||entry?.image_large||entry?.image_small||'':entry?.image_small||entry?.image||'');
- $effect(()=>{image;loaded=false;failed=false});
+ let candidates=$derived([...new Set((['ballot-image','detail-cover'].includes(variant)?
+   [entry?.image,entry?.image_large,entry?.image_small]:[entry?.image_small,entry?.image,entry?.image_large]).filter(Boolean))]);
+ let index=$state(0);
+ let image=$derived(candidates[index]||'');
+ let sourceKey=$derived(candidates.join('|'));
+ $effect(()=>{sourceKey;index=0;loaded=false;failed=false});
+ function fallback(){
+   if(index+1<candidates.length){index++;loaded=false}
+   else failed=true;
+ }
  async function show(){
    if(!image||failed||!preview)return;
    returnFocus=document.activeElement;large=entry.image_large||entry.image||image;largeFailed=false;open=true;await tick();dialog.showModal();
@@ -18,8 +26,8 @@
 </script>
 <div class="entry-media {variant}" class:media-loaded={loaded&&!failed} class:media-failed={failed||!image}>
  {#if image&&!failed}
-  {#if preview}<button type="button" class="media-open" aria-label={'查看'+(entry.title||'条目')+'图片'} onclick={show}><img src={image} alt={entry.title||'条目图片'} loading="lazy" decoding="async" onload={()=>loaded=true} onerror={()=>failed=true}/><span class="media-caption" aria-hidden="true">查看图片</span></button>
-  {:else}<img src={image} alt={entry.title||'条目图片'} loading="lazy" decoding="async" onload={()=>loaded=true} onerror={()=>failed=true}/>{/if}
+  {#if preview}<button type="button" class="media-open" aria-label={'查看'+(entry.title||'条目')+'图片'} onclick={show}><img src={image} alt={entry.title||'条目图片'} loading={variant==='ballot-image'&&!preview?'eager':'lazy'} fetchpriority={variant==='ballot-image'&&!preview?'high':'auto'} decoding="async" onload={()=>loaded=true} onerror={fallback}/><span class="media-caption" aria-hidden="true">查看图片</span></button>
+  {:else}<img src={image} alt={entry.title||'条目图片'} loading={variant==='ballot-image'&&!preview?'eager':'lazy'} fetchpriority={variant==='ballot-image'&&!preview?'high':'auto'} decoding="async" onload={()=>loaded=true} onerror={fallback}/>{/if}
   {#if !loaded}<span class="media-loading" role="status">图片加载中</span>{/if}
  {:else}<span class="media-placeholder" role="img" aria-label={(entry.title||'条目')+(failed?'图片暂不可用':'暂无图片')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m4 18 5-5 3 3 4-6 5 7"/></svg><small>{failed?'图片暂不可用':'暂无图片'}</small></span>{/if}
 </div>

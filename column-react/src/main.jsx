@@ -201,6 +201,7 @@ const PATHS = {
   star: 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z',
   message: 'M3.5 5.5h17a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-17a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1Zm.5 1.5 8.2 6.4a1 1 0 0 0 1.23 0L20 7',
   search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13Zm9.5 3-4.9-4.9',
+  forward: 'M5 12h14m-6-6 6 6-6 6',
 };
 
 function Avatar({ src, name, size = 48 }) {
@@ -1446,24 +1447,56 @@ const ACTIVITY_CARDS = [
   },
 ];
 
-function NewContestActivities() {
-  const [events,setEvents]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[reload,setReload]=useState(0);
-  useEffect(()=>{const controller=new AbortController();setLoading(true);setError('');
-    fetch('/api/contests/v1/events',{signal:controller.signal,credentials:'same-origin'})
-      .then(async r=>{const data=await r.json();if(!r.ok||!data.success||!Array.isArray(data.data))throw Error('活动暂时无法加载');return data.data})
-      .then(rows=>{if(!controller.signal.aborted)setEvents(rows)})
-      .catch(e=>{if(!controller.signal.aborted)setError('活动暂时无法加载。')})
-      .finally(()=>{if(!controller.signal.aborted)setLoading(false)});
-    return()=>controller.abort();
-  },[reload]);
-  return <section className="pt-activity-section pt-contest-section" aria-labelledby="contest-section-title">
-    <div className="pt-activity-section-head"><h2 id="contest-section-title">赛事活动</h2><button className="pt-contest-refresh" disabled={loading} onClick={()=>setReload(n=>n+1)}>刷新</button></div>
-    <div className="pt-activity-grid pt-contest-types">{[['moe','萌战','角色评选'],['twelve','十二器','作品评选']].map(([type,title,description])=><a className="pt-activity-card" href={'/contests/?type='+type} key={type}><span className="pt-activity-card-copy"><strong>{title}</strong><span>{description}</span></span></a>)}</div>
-    {loading&&<p className="pt-contest-state" role="status">正在加载活动</p>}
-    {error&&<div className="pt-contest-state" role="alert">{error}<button onClick={()=>setReload(n=>n+1)}>重试</button></div>}
-    {!loading&&!error&&!events.length&&<p className="pt-contest-state">暂无已发布活动</p>}
-    {!!events.length&&<div className="pt-activity-grid">{events.map(e=><a className="pt-activity-card" href={'/contests/'+encodeURIComponent(e.slug)+'/'} key={e.id}><span className="pt-activity-card-copy"><small>{e.type==='moe'?'萌战':'十二器'}</small><strong>{e.title}</strong><span>{e.club_name}</span><span>{e.status==='completed'?'已结束':e.status==='paused'?'已暂停':'进行中'}</span></span></a>)}</div>}
-  </section>;
+const CONTEST_TYPES = [
+  {
+    key: 'moe',
+    index: '01',
+    eyebrow: '角色评选',
+    title: '萌战',
+    description: '为喜爱的角色应援，在逐轮对决中选出本届萌战阵容。',
+    cta: '进入萌战',
+    icon: PATHS.star,
+  },
+  {
+    key: 'twelve',
+    index: '02',
+    eyebrow: '作品评选',
+    title: '十二器',
+    description: '从提名、海选到正式投票，选出本届十二部作品。',
+    cta: '进入十二器',
+    icon: PATHS.trophy,
+  },
+];
+
+function ContestEntrances() {
+  return (
+    <section className="pt-activity-section pt-contest-section" aria-labelledby="contest-section-title">
+      <div className="pt-activity-section-head">
+        <div>
+          <span className="pt-activity-section-kicker">COMPETITIONS</span>
+          <h2 id="contest-section-title">赛事活动</h2>
+        </div>
+        <span className="pt-activity-count">{CONTEST_TYPES.length} 类入口</span>
+      </div>
+      <div className="pt-contest-entries">
+        {CONTEST_TYPES.map((item) => (
+          <article className={`pt-contest-entry is-${item.key}`} key={item.key}>
+            <span className="pt-contest-entry-index" aria-hidden="true">{item.index}</span>
+            <div className="pt-contest-entry-head">
+              <span className="pt-contest-entry-icon"><Icon path={item.icon} size={21} /></span>
+              <span className="pt-contest-entry-eyebrow">{item.eyebrow}</span>
+            </div>
+            <h3>{item.title}</h3>
+            <p>{item.description}</p>
+            <a className="pt-contest-entry-cta" href={`/contests/?type=${item.key}`}>
+              {item.cta}
+              <Icon path={PATHS.forward} size={15} />
+            </a>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 function ActivityPage({ navigate }) {
@@ -1475,9 +1508,13 @@ function ActivityPage({ navigate }) {
           <h1>活动</h1>
           <p>同好会企划与互动玩法，从这里开始。</p>
         </div>
+        <div className="pt-activity-hero-meta" aria-label="活动入口概览">
+          <span><strong>{String(CONTEST_TYPES.length).padStart(2, '0')}</strong>赛事类型</span>
+          <span><strong>{String(ACTIVITY_CARDS.length).padStart(2, '0')}</strong>互动入口</span>
+        </div>
       </section>
 
-      <NewContestActivities />
+      <ContestEntrances />
       <section className="pt-activity-section">
         <div className="pt-activity-section-head">
           <div><span className="pt-activity-section-kicker">EXPLORE</span><h2>活动一览</h2></div>
@@ -1492,9 +1529,11 @@ function ActivityPage({ navigate }) {
               target={card.external ? '_blank' : undefined}
               rel={card.external ? 'noreferrer' : undefined}
             >
-              <span className="pt-activity-card-icon"><Icon path={card.icon} size={21} /></span>
+              <span className="pt-activity-card-top">
+                <span className="pt-activity-card-icon"><Icon path={card.icon} size={20} /></span>
+                <span className="pt-activity-card-arrow" aria-hidden="true"><Icon path={PATHS.forward} size={15} /></span>
+              </span>
               <span className="pt-activity-card-copy"><small>{card.eyebrow}</small><strong>{card.title}</strong><span>{card.description}</span></span>
-              <Icon path={PATHS.link} size={16} className="pt-activity-card-arrow" />
             </a>
           ))}
         </div>

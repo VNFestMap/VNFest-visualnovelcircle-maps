@@ -1,10 +1,15 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"github.com/VNFestMap/galgame-community-map/backend/internal/contest"
+	"image"
+	"image/color"
+	"image/png"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -29,6 +34,18 @@ func TestContestListFiltersBeforeLimitAndHidesDraft(t *testing.T) {
 		e := contest.Event{ID: id, Slug: id, Club: 1, Country: "china", Type: kind, Title: "列表筛选", Status: status, Rules: contest.Defaults(kind), Entries: []contest.Entry{}, Stages: []contest.Stage{}}
 		if err := s.contestSave(context.Background(), &e, 0); err != nil {
 			t.Fatal(err)
+		}
+	}
+	for path, want := range map[string]int{"events?page=1": 12, "events?page=9": 5, "events?page=1&type=moe&q=列表": 1, "events?page=1&status=draft": 0} {
+		res := contestTestRequest(s, "GET", path, nil, nil)
+		var page struct {
+			Data struct {
+				Items []map[string]any
+				More  bool
+			}
+		}
+		if json.Unmarshal(res.Body.Bytes(), &page) != nil || res.Code != 200 || len(page.Data.Items) != want || page.Data.More != (want == 12) {
+			t.Fatalf("%s: %s", path, res.Body.String())
 		}
 	}
 	w := contestTestRequest(s, "GET", "events?type=moe", nil, nil)
@@ -251,6 +268,36 @@ func TestContestCodeGenerationAuditAndSignature(t *testing.T) {
 		t.Fatal("forged signature accepted")
 	}
 }
+func TestContestMemberReport(t *testing.T) {
+	t.Setenv("VNFEST_CONTESTS_ENABLED", "true")
+	server := multiDeviceFixture(t, "manager")
+	cookie := multiCookie(t, multiRequest(server, "login_local", `{"username":"reader","password":"multi-device-password"}`, nil))
+	if _, err := server.db.Exec("INSERT INTO club_memberships(id,user_id,club_id,country,role,status) VALUES(1,1,1,'china','manager','active')"); err != nil {
+		t.Fatal(err)
+	}
+	event := contest.Event{ID: contest.ID(), Slug: contest.ID(), Club: 1, Country: "china", Type: "twelve", Status: "active", Rules: contest.Rules{Identity: "account"},
+		Entries: []contest.Entry{{ID: "one", Title: "shared", Status: "active", Nominators: []string{"user:1", "user:2"}}, {ID: "two", Title: "excluded", Status: "excluded", Nominator: "user:1"}},
+		Stages: []contest.Stage{{ID: "stage", Units: []contest.Unit{{ID: "pool", Ballots: map[string]contest.Ballot{"user:1": {At: 123, Values: map[string]int{"secret": 1}}}}}}}}
+	if err := server.contestSave(context.Background(), &event, 0); err != nil {
+		t.Fatal(err)
+	}
+	path := "events/" + event.ID + "/members"
+	if contestTestRequest(server, "GET", path, nil, nil).Code != 403 {
+		t.Fatal("public member list")
+	}
+	response := contestTestRequest(server, "GET", path, nil, []*http.Cookie{cookie})
+	body := response.Body.String()
+	if response.Code != 200 || strings.Count(body, "shared") != 2 || strings.Contains(body, "excluded") || strings.Contains(body, "secret") || !strings.Contains(body, `"submitted":1`) || !strings.Contains(body, `"username":"reader"`) {
+		t.Fatal(body)
+	}
+	if _, err := server.db.Exec("UPDATE club_memberships SET club_id=2 WHERE id=1"); err != nil {
+		t.Fatal(err)
+	}
+	if contestTestRequest(server, "GET", path, nil, []*http.Cookie{cookie}).Code != 403 {
+		t.Fatal("other club accessed report")
+	}
+}
+
 func TestContestConcurrentCASAndCrossClub(t *testing.T) {
 	t.Setenv("VNFEST_CONTESTS_ENABLED", "true")
 	s := multiDeviceFixture(t, "manager")
@@ -404,6 +451,475 @@ func TestContestPublicStageNavigationPreservesVisibility(t *testing.T) {
 	for _, secret := range []string{"private-actor", "ballots", "tally", "unopened"} {
 		if strings.Contains(string(raw), secret) {
 			t.Fatalf("navigation exposed %s", secret)
+		}
+	}
+}
+
+func TestContestSettingsStayEditableDuringNomination(t *testing.T) {
+	t.Setenv("VNFEST_CONTESTS_ENABLED", "true")
+	s := multiDeviceFixture(t, "super_admin")
+	cookie := multiCookie(t, multiRequest(s, "login_local", `{"username":"reader","password":"multi-device-password"}`, nil))
+	now := time.Now().Unix()
+	rules := contest.Rules{
+		Module: "tier", Pools: 2, Minimum: 9, Mode: "score", Identity: "account",
+		Count: 48, MaxSelect: 12, NominationLimit: 12, Visibility: "round_end",
+	}
+	body := map[string]any{
+		"title": "提名配置测试", "club_id": 1, "country": "china", "type": "twelve",
+		"rules": rules, "round_seconds": 60, "deadline": now + 300,
+	}
+	w := contestTestRequest(s, "POST", "events", body, []*http.Cookie{cookie})
+	if w.Code != 200 {
+		t.Fatal(w.Body.String())
+	}
+	var created struct {
+		Data contest.Event `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	e := created.Data
+	config := map[string]any{
+		"version": e.Version, "title": e.Title, "description": "", "rules": rules,
+		"round_seconds": 60, "deadline": e.NominationDeadline,
+	}
+	w = contestTestRequest(s, "POST", "events/"+e.ID+"/review", config, []*http.Cookie{cookie})
+	if w.Code != 200 {
+		t.Fatal(w.Body.String())
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	e = created.Data
+	w = contestTestRequest(s, "POST", "events/"+e.ID+"/publish", map[string]any{"version": e.Version}, []*http.Cookie{cookie})
+	if w.Code != 200 {
+		t.Fatal(w.Body.String())
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	e = created.Data
+
+	updatedRules := rules
+	updatedRules.Minimum = 8
+	updatedRules.NominationLimit = 10
+	newDeadline := e.NominationDeadline + 300
+	update := map[string]any{
+		"version": e.Version, "title": "提名中调整", "description": "已调整",
+		"rules": updatedRules, "round_seconds": 120, "deadline": newDeadline,
+	}
+	w = contestTestRequest(s, "POST", "events/"+e.ID+"/settings", update, []*http.Cookie{cookie})
+	if w.Code != 200 {
+		t.Fatal(w.Body.String())
+	}
+	var updated struct {
+		Data contest.Event `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &updated); err != nil {
+		t.Fatal(err)
+	}
+	e = updated.Data
+	stage := e.Active()
+	if e.Title != "提名中调整" || e.Rules.Minimum != 8 || e.Rules.NominationLimit != 10 ||
+		e.Rules.Reviewed || stage == nil || stage.Kind != "nomination" ||
+		stage.Deadline != newDeadline || stage.Rules.Minimum != 8 {
+		t.Fatalf("active nomination settings were not applied consistently: %+v", e)
+	}
+
+	pastReminderUpdate := map[string]any{
+		"version": e.Version, "title": e.Title, "description": e.Description,
+		"rules": updatedRules, "round_seconds": e.RoundSeconds, "deadline": now - 60,
+	}
+	w = contestTestRequest(s, "POST", "events/"+e.ID+"/settings", pastReminderUpdate, []*http.Cookie{cookie})
+	if w.Code != 200 {
+		t.Fatalf("past reminder change rejected: %d %s", w.Code, w.Body.String())
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &updated); err != nil {
+		t.Fatal(err)
+	}
+	e = updated.Data
+	if e.Active() == nil || e.Active().Deadline != now-60 || e.NominationDeadline != now-60 {
+		t.Fatalf("past reminder was not stored as advisory time: %+v", e.Active())
+	}
+
+	for i := 0; i < 48; i++ {
+		e.Entries = append(e.Entries, contest.Entry{
+			ID: fmt.Sprintf("nomination-%02d", i), Title: fmt.Sprintf("候选 %02d", i), Status: "active",
+		})
+	}
+	if err := e.Confirm(e.Active().Deadline, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.contestSave(context.Background(), &e, e.Version); err != nil {
+		t.Fatal(err)
+	}
+	lockedUpdate := map[string]any{
+		"version": e.Version, "title": "海选后修改", "description": e.Description,
+		"rules": updatedRules, "round_seconds": e.RoundSeconds, "deadline": e.NominationDeadline,
+	}
+	w = contestTestRequest(s, "POST", "events/"+e.ID+"/settings", lockedUpdate, []*http.Cookie{cookie})
+	if w.Code != 409 || !strings.Contains(w.Body.String(), "进入海选后规则已锁定") {
+		t.Fatalf("post-nomination settings accepted: %d %s", w.Code, w.Body.String())
+	}
+}
+
+func TestContestUnifiedPoolBallotAtomicAndIdempotent(t *testing.T) {
+	t.Setenv("VNFEST_CONTESTS_ENABLED", "true")
+	s := multiDeviceFixture(t, "super_admin")
+	cookie := multiCookie(t, multiRequest(s, "login_local", `{"username":"reader","password":"multi-device-password"}`, nil))
+	rules := contest.Rules{Identity: "account", Module: "tier", Pools: 2, Minimum: 1, MaxSelect: 2, Count: 48, Mode: "score", Visibility: "round_end"}
+	e := contest.Event{ID: contest.ID(), Slug: contest.ID(), Title: "海选", Type: "twelve", Status: "active", Current: "q", Rules: rules, Club: 1, Country: "china", Stages: []contest.Stage{{ID: "q", Status: "open", Kind: "qualify", Deadline: time.Now().Unix() + 600, Rules: rules, Units: []contest.Unit{
+		{ID: "a", Entries: []string{"1", "2"}, Ballots: map[string]contest.Ballot{}},
+		{ID: "b", Entries: []string{"3", "4"}, Ballots: map[string]contest.Ballot{}},
+	}}}}
+	ctx := context.Background()
+	if err := s.contestSave(ctx, &e, 0); err != nil {
+		t.Fatal(err)
+	}
+	send := func(version int, key string, v map[string]int, code int) {
+		t.Helper()
+		w := contestTestRequest(s, "PUT", "events/"+e.ID+"/ballot", map[string]any{"version": version, "key": key, "stage_id": "q", "values": v}, []*http.Cookie{cookie})
+		if w.Code != code {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
+	k := contest.ID()
+	send(1, k, map[string]int{"1": 1}, 409)
+	send(1, k, map[string]int{"1": 1, "3": 2}, 409)
+	v := map[string]int{"1": 1, "3": 1}
+	send(1, k, v, 200)
+	send(1, k, v, 200)
+	changed := map[string]int{"2": 1, "4": 1}
+	send(2, k, changed, 409)
+	send(2, contest.ID(), changed, 200)
+	send(1, k, v, 200)
+	got, err := s.contestLoad(ctx, e.ID)
+	if err != nil || got.Version != 3 {
+		t.Fatal(err, got.Version)
+	}
+	for _, u := range got.Active().Units {
+		if len(u.History) != 1 || len(u.Ballots) != 1 {
+			t.Fatal("partial or repeated write")
+		}
+		for _, b := range u.Ballots {
+			if b.Values[u.Entries[1]] != 1 || b.Version != 2 {
+				t.Fatal(b)
+			}
+		}
+		var raw string
+		if err = s.db.QueryRow("SELECT payload FROM contest_units WHERE event_id=? AND id=?", e.ID, u.ID).Scan(&raw); err != nil || !strings.Contains(raw, `"version":2`) {
+			t.Fatal("unit projection", err)
+		}
+	}
+	var n int
+	if err = s.db.QueryRow("SELECT COUNT(*) FROM contest_ballots WHERE event_id=? AND version=2", e.ID).Scan(&n); err != nil || n != 2 {
+		t.Fatal(err, n)
+	}
+}
+
+func TestContestManualSettlementIgnoresReminderTime(t *testing.T) {
+	t.Setenv("VNFEST_CONTESTS_ENABLED", "true")
+	s := multiDeviceFixture(t, "super_admin")
+	cookie := multiCookie(t, multiRequest(s, "login_local", `{"username":"reader","password":"multi-device-password"}`, nil))
+	now := time.Now().Unix()
+	e := contest.Event{ID: contest.ID(), Slug: contest.ID(), Title: "手动截止", Type: "twelve", Status: "draft", Club: 1, Country: "china", Rules: contest.Defaults("twelve"), NominationDeadline: now + 600, RoundSeconds: 600}
+	for i := 0; i < e.Rules.Count; i++ {
+		e.Entries = append(e.Entries, contest.Entry{ID: fmt.Sprint(i), Status: "active"})
+	}
+	if err := e.Publish(now); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := s.contestSave(ctx, &e, 0); err != nil {
+		t.Fatal(err)
+	}
+	path := "events/" + e.ID + "/"
+	request := func(method, action string, body any, code int) {
+		t.Helper()
+		w := contestTestRequest(s, method, path+action, body, []*http.Cookie{cookie})
+		if w.Code != code {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
+	for _, op := range []string{"pause", "resume", "deadline"} {
+		request("POST", op, map[string]any{"version": e.Version, "deadline": now + 900}, 200)
+		e.Version++
+	}
+	request("GET", "preview?early=1", nil, 200)
+	b := map[string]any{"version": e.Version, "stage_id": e.Current}
+	b["stage_id"] = "wrong"
+	request("POST", "confirm", b, 409)
+	b["stage_id"] = e.Current
+	check, err := s.contestLoad(ctx, e.ID)
+	if err != nil || check.Active().Deadline != now+900 {
+		t.Fatal("preview mutated deadline", err)
+	}
+	request("POST", "confirm", b, 200)
+	request("POST", "confirm", b, 409)
+	got, err := s.contestLoad(ctx, e.ID)
+	if err != nil || got.Active().Kind != "qualify" || got.Active().Status != "ready" || got.Stage(e.Current).Deadline != now+900 {
+		t.Fatal("manual settlement", err)
+	}
+	if last := got.Operations[len(got.Operations)-1]; last.Action != "confirm" || !strings.Contains(last.Reason, "手动截止并结算") {
+		t.Fatalf("manual settlement was not recorded: %+v", last)
+	}
+	round := got.Active()
+	round.Status = "open"
+	round.Deadline = now - 1
+	if err := s.contestSave(ctx, &got, got.Version); err != nil {
+		t.Fatal(err)
+	}
+	u := round.Units[0]
+	ballot := map[string]any{"version": got.Version, "key": contest.ID(), "stage_id": round.ID, "unit_id": u.ID, "values": map[string]int{u.Entries[0]: 1}}
+	if res := contestTestRequest(s, "PUT", "events/"+got.ID+"/ballot", ballot, []*http.Cookie{cookie}); res.Code != 200 {
+		t.Fatalf("vote after reminder rejected: %s", res.Body.String())
+	}
+	got, err = s.contestLoad(ctx, got.ID)
+	if err != nil || len(got.Active().Units[0].Ballots) != 1 {
+		t.Fatalf("past-reminder ballot was not stored: %v", err)
+	}
+	pub := contestTestRequest(s, "GET", "events/"+got.ID, nil, []*http.Cookie{cookie})
+	if pub.Code != 200 || !strings.Contains(pub.Body.String(), `"status":"open"`) {
+		t.Fatalf("public stage status changed after reminder: %s", pub.Body.String())
+	}
+	change := map[string]any{"version": got.Version, "deadline": now + 900, "stage_id": "wrong"}
+	request("POST", "deadline", change, 409)
+	change["stage_id"] = got.Current
+	request("POST", "deadline", change, 200)
+	extended, err := s.contestLoad(ctx, got.ID)
+	if err != nil || extended.Active().Deadline != now+900 || len(extended.Active().Units[0].Ballots) != 1 {
+		t.Fatal("extension did not preserve votes", err)
+	}
+}
+
+func contestPNG(t *testing.T) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 4, 4))
+	for x := 0; x < 4; x++ {
+		for y := 0; y < 4; y++ {
+			img.Set(x, y, color.RGBA{R: 40, G: 110, B: 80, A: 255})
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func contestUploadRequest(s *Server, eventID string, cookie *http.Cookie, filename string, raw []byte) *httptest.ResponseRecorder {
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	part, _ := writer.CreateFormFile("file", filename)
+	_, _ = part.Write(raw)
+	_ = writer.Close()
+	target := "http://test/api/contests/v1/uploads"
+	if eventID != "" {
+		target += "?event_id=" + eventID
+	}
+	r := httptest.NewRequest(http.MethodPost, target, &body)
+	r.Header.Set("Origin", "http://test")
+	r.Header.Set("Content-Type", writer.FormDataContentType())
+	r.Header.Set("X-Contest-CSRF", strings.Repeat("a", 32))
+	r.AddCookie(&http.Cookie{Name: "contest_csrf", Value: strings.Repeat("a", 32)})
+	if cookie != nil {
+		r.AddCookie(cookie)
+	}
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, r)
+	return w
+}
+
+func TestContestTemplateSettingsAndEventScopedUploads(t *testing.T) {
+	t.Setenv("VNFEST_CONTESTS_ENABLED", "true")
+	s := multiDeviceFixture(t, "super_admin")
+	var hash string
+	if err := s.db.QueryRow("SELECT password_hash FROM users WHERE id=1").Scan(&hash); err != nil {
+		t.Fatal(err)
+	}
+	for i, clubID := range []int64{1, 2} {
+		userID := int64(i + 2)
+		username := fmt.Sprintf("school%d", i+1)
+		if _, err := s.db.Exec("INSERT INTO users(id,username,role,status,email,password_hash) VALUES(?,?,'manager','active',?,?)", userID, username, username+"@example.invalid", hash); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.db.Exec("INSERT INTO club_memberships(id,user_id,club_id,country,role,status) VALUES(?,?,?,'china','manager','active')", i+1, userID, clubID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	login := func(username string) *http.Cookie {
+		t.Helper()
+		res := multiRequest(s, "login_local", fmt.Sprintf(`{"username":%q,"password":"multi-device-password"}`, username), nil)
+		return multiCookie(t, res)
+	}
+	club1, club2 := login("school1"), login("school2")
+	clubsDoc := map[string]any{"data": []any{
+		map[string]any{"id": 1, "name": "盐城工学院视觉小说同好会", "logo_url": "data/club_avatars/1.png?t=1"},
+		map[string]any{"id": 2, "name": "海滨大学视觉小说同好会", "logo_url": ""},
+	}}
+	if err := s.files.WriteJSONAtomic(context.Background(), "clubs.json", clubsDoc); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().Unix()
+	rules := contest.Defaults("twelve")
+	rules.Count = 48
+	createEvent := func(title string, club int64, cookie *http.Cookie) contest.Event {
+		t.Helper()
+		w := contestTestRequest(s, "POST", "events", map[string]any{
+			"title": title, "club_id": club, "country": "china", "type": "twelve",
+			"rules": rules, "round_seconds": 600, "deadline": now + 3600,
+		}, []*http.Cookie{cookie})
+		if w.Code != 200 {
+			t.Fatal(w.Code, w.Body.String())
+		}
+		var out struct {
+			Data contest.Event `json:"data"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		if out.Data.Template.Preset != "neutral" {
+			t.Fatalf("new event did not start with neutral template: %+v", out.Data.Template)
+		}
+		return out.Data
+	}
+	e1 := createEvent("年度作品评选", 1, club1)
+	e2 := createEvent("滨海作品评选", 2, club2)
+	if e1.ClubLogo != "/data/club_avatars/1.png?t=1" {
+		t.Fatalf("event did not capture host club logo: %q", e1.ClubLogo)
+	}
+	if e2.ClubLogo != "" {
+		t.Fatalf("empty host club logo was invented: %q", e2.ClubLogo)
+	}
+	if view := contestPublic(e1, ""); view["club_logo"] != "/data/club_avatars/1.png?t=1" {
+		t.Fatalf("public event did not expose host club logo: %#v", view["club_logo"])
+	}
+	if view := contestManageView(e1); view.ClubLogo != "/data/club_avatars/1.png?t=1" {
+		t.Fatalf("managed event did not expose host club logo: %q", view.ClubLogo)
+	}
+	clubsDoc["data"] = []any{
+		map[string]any{"id": 1, "name": "盐城工学院视觉小说同好会", "logo_url": "data/club_avatars/1.png?t=2"},
+		map[string]any{"id": 2, "name": "海滨大学视觉小说同好会", "logo_url": ""},
+	}
+	if err := s.files.WriteJSONAtomic(context.Background(), "clubs.json", clubsDoc); err != nil {
+		t.Fatal(err)
+	}
+	if refreshed, err := s.contestLoad(context.Background(), e1.ID); err != nil || refreshed.ClubLogo != "/data/club_avatars/1.png?t=2" {
+		t.Fatalf("host club logo did not refresh on load: %+v %v", refreshed.ClubLogo, err)
+	}
+	if got := normalizeContestClubLogo("javascript:alert(1)"); got != "" {
+		t.Fatalf("unsafe club logo was accepted: %q", got)
+	}
+
+	if res := contestUploadRequest(s, e1.ID, club2, "wrong-club.png", contestPNG(t)); res.Code != 403 {
+		t.Fatalf("other club manager uploaded to event: %d %s", res.Code, res.Body.String())
+	}
+	if res := contestUploadRequest(s, e1.ID, nil, "guest.png", contestPNG(t)); res.Code != 403 {
+		t.Fatalf("guest uploaded to event: %d %s", res.Code, res.Body.String())
+	}
+	upload := func(eventID string, cookie *http.Cookie, filename string, raw []byte) (int, string) {
+		t.Helper()
+		res := contestUploadRequest(s, eventID, cookie, filename, raw)
+		var out struct {
+			Data struct {
+				URL string `json:"url"`
+			} `json:"data"`
+		}
+		_ = json.Unmarshal(res.Body.Bytes(), &out)
+		return res.Code, out.Data.URL
+	}
+	pngBytes := contestPNG(t)
+	if code, _ := upload(e1.ID, club1, "not-a-webp.webp", []byte("RIFFxxxxWEBPnot-an-image")); code != 422 {
+		t.Fatalf("corrupt WebP accepted: %d", code)
+	}
+	code, ownURL := upload(e1.ID, club1, "hero.png", pngBytes)
+	if code != 200 || !strings.HasPrefix(ownURL, "/uploads/contests/"+e1.ID+"/") {
+		t.Fatalf("own event upload failed: %d %q", code, ownURL)
+	}
+	code, otherURL := upload(e2.ID, club2, "other.png", pngBytes)
+	if code != 200 || !strings.HasPrefix(otherURL, "/uploads/contests/"+e2.ID+"/") {
+		t.Fatalf("second event upload failed: %d %q", code, otherURL)
+	}
+	served := httptest.NewRequest(http.MethodGet, "http://test"+ownURL, nil)
+	servedRes := httptest.NewRecorder()
+	s.ServeHTTP(servedRes, served)
+	if servedRes.Code != 200 || !bytes.Equal(servedRes.Body.Bytes(), pngBytes) {
+		t.Fatalf("uploaded template asset not served: %d %d", servedRes.Code, servedRes.Body.Len())
+	}
+
+	settings := map[string]any{
+		"version": e1.Version, "title": e1.Title, "description": e1.Description,
+		"rules": rules, "deadline": e1.NominationDeadline, "round_seconds": e1.RoundSeconds,
+		"template": map[string]any{"preset": "custom", "export_title": "年度作品评选", "emblem": otherURL},
+	}
+	res := contestTestRequest(s, "POST", "events/"+e1.ID+"/settings", settings, []*http.Cookie{club1})
+	if res.Code != 409 || !strings.Contains(res.Body.String(), "模板图片地址无效") {
+		t.Fatalf("cross-event template path accepted: %d %s", res.Code, res.Body.String())
+	}
+
+	chineseTitle := strings.Repeat("活", 120)
+	settings["template"] = map[string]any{
+		"preset": "custom", "export_title": chineseTitle, "export_subtitle": "同好会作品评选",
+		"export_footer": "年度作品评选 · 提名阶段", "accent": "#1f6f50",
+		"emblem": ownURL, "chibi": ownURL, "hero_images": []string{ownURL},
+		"stage_art": map[string]string{"nomination": ownURL},
+	}
+	res = contestTestRequest(s, "POST", "events/"+e1.ID+"/settings", settings, []*http.Cookie{club1})
+	if res.Code != 200 {
+		t.Fatalf("valid template settings rejected: %d %s", res.Code, res.Body.String())
+	}
+	var saved struct {
+		Data contest.Event `json:"data"`
+	}
+	if err := json.Unmarshal(res.Body.Bytes(), &saved); err != nil {
+		t.Fatal(err)
+	}
+	e1 = saved.Data
+	if e1.Template.Preset != "custom" || e1.Template.ExportTitle != chineseTitle || e1.Template.Emblem != ownURL ||
+		e1.Template.Accent != "#1f6f50" || len(e1.Template.HeroImages) != 1 {
+		t.Fatalf("custom template was not persisted: %+v", e1.Template)
+	}
+
+	withoutTemplate := map[string]any{
+		"version": e1.Version, "title": "年度作品评选（更新）", "description": e1.Description,
+		"rules": rules, "deadline": e1.NominationDeadline, "round_seconds": e1.RoundSeconds,
+	}
+	res = contestTestRequest(s, "POST", "events/"+e1.ID+"/settings", withoutTemplate, []*http.Cookie{club1})
+	if res.Code != 200 || !strings.Contains(res.Body.String(), `"template":{"preset":"custom"`) {
+		t.Fatalf("settings without template cleared existing configuration: %d %s", res.Code, res.Body.String())
+	}
+	if err := json.Unmarshal(res.Body.Bytes(), &saved); err != nil {
+		t.Fatal(err)
+	}
+	e1 = saved.Data
+
+	for _, pair := range []struct {
+		event  contest.Event
+		cookie *http.Cookie
+	}{{e1, club1}, {e2, club2}} {
+		pub := contestTestRequest(s, "POST", "events/"+pair.event.ID+"/publish", map[string]any{"version": pair.event.Version}, []*http.Cookie{pair.cookie})
+		if pub.Code != 200 {
+			t.Fatalf("publish failed: %d %s", pub.Code, pub.Body.String())
+		}
+		public := contestTestRequest(s, "GET", "events/"+pair.event.ID, nil, nil)
+		if public.Code != 200 {
+			t.Fatalf("public event read failed: %d %s", public.Code, public.Body.String())
+		}
+		var publicOut struct {
+			Data struct {
+				Template contest.Template `json:"template"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(public.Body.Bytes(), &publicOut); err != nil {
+			t.Fatal(err)
+		}
+		tpl := publicOut.Data.Template
+		if pair.event.ID == e1.ID {
+			if tpl.Preset != "custom" || tpl.Emblem != ownURL || tpl.ExportTitle != chineseTitle {
+				t.Fatalf("public event lost custom template: %+v", tpl)
+			}
+		} else if tpl.Preset != "neutral" || tpl.Emblem != "" || tpl.ExportTitle != "" {
+			t.Fatalf("other club event inherited configured template: %+v", tpl)
 		}
 	}
 }

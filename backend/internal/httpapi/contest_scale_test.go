@@ -256,11 +256,159 @@ func TestContest150SourceNominationsOverHTTP(t *testing.T) {
 			}
 			body["entry"] = contest.Entry{Sources: []contest.Source{{Provider: provider, ID: "1"}}}
 			w = contestTestRequest(s, "POST", "events/"+e.ID+"/nominations", body, []*http.Cookie{scaleCookie(s)})
-			if w.Code != 409 {
-				t.Fatal("duplicate source accepted", w.Code)
+			if kind == "moe" && w.Code != 409 {
+				t.Fatal("duplicate source accepted for moe", w.Code)
+			}
+			if kind == "twelve" {
+				if w.Code != 200 {
+					t.Fatalf("shared nomination rejected: %d %s", w.Code, w.Body.String())
+				}
+				if strings.Contains(w.Body.String(), `"nominator"`) || strings.Contains(w.Body.String(), `"nominators"`) || strings.Contains(w.Body.String(), `"nomination_count"`) {
+					t.Fatalf("public nomination response leaked nominators: %s", w.Body.String())
+				}
 			}
 			t.Logf("%s: 150 source-verified nominations, 30 identities, cap and duplicate guards passed", kind)
 		})
+	}
+}
+
+func TestContestTwelveSharedNominationHTTP(t *testing.T) {
+	t.Setenv("VNFEST_CONTESTS_ENABLED", "true")
+	s := scaleServer(t, "sqlite")
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		parts := strings.Split(r.URL.Path, "/")
+		id := parts[len(parts)-1]
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"id":%s,"name":"共享作品 %s","type":4,"images":{}}`, id, id)
+	}))
+	defer upstream.Close()
+	s.cfg.BangumiAPIURL = upstream.URL
+
+	now := time.Now().Unix()
+	rules := contest.Defaults("twelve")
+	rules.Identity = "anonymous"
+	rules.NominationLimit = 5
+	stage := contest.Stage{ID: contest.ID(), Kind: "nomination", Name: "提名", Status: "open", Deadline: now + 3600, Rules: rules}
+	e := contest.Event{
+		ID: contest.ID(), Slug: contest.ID(), Title: "共享提名测试", Type: "twelve",
+		Club: 1, Country: "china", Status: "active", Rules: rules, RoundSeconds: 3600,
+		NominationDeadline: stage.Deadline, Current: stage.ID, Stages: []contest.Stage{stage},
+	}
+	if err := s.contestSave(context.Background(), &e, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	cookieA, cookieB, cookieC := scaleCookie(s), scaleCookie(s), scaleCookie(s)
+	first := map[string]any{
+		"version": e.Version,
+		"entry": contest.Entry{
+			Title: "共享作品", Sources: []contest.Source{{Provider: "bangumi_subject", ID: "42"}},
+		},
+	}
+	w := contestTestRequest(s, "POST", "events/"+e.ID+"/nominations", first, []*http.Cookie{cookieA})
+	if w.Code != 200 {
+		t.Fatalf("first nomination failed: %d %s", w.Code, w.Body.String())
+	}
+	var firstOut struct {
+		Data contest.Event `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &firstOut); err != nil {
+		t.Fatal(err)
+	}
+	e.Version = firstOut.Data.Version
+	entryID := firstOut.Data.Entries[0].ID
+
+	second := map[string]any{
+		"version": e.Version,
+		"entry": contest.Entry{
+			Title: "共享作品", Sources: []contest.Source{{Provider: "bangumi_subject", ID: "42"}},
+		},
+	}
+	w = contestTestRequest(s, "POST", "events/"+e.ID+"/nominations", second, []*http.Cookie{cookieB})
+	if w.Code != 200 {
+		t.Fatalf("second user could not join shared nomination: %d %s", w.Code, w.Body.String())
+	}
+	var secondOut struct {
+		Data contest.Event `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &secondOut); err != nil {
+		t.Fatal(err)
+	}
+	e.Version = secondOut.Data.Version
+	if len(secondOut.Data.Entries) != 1 || secondOut.Data.Entries[0].ID != entryID {
+		t.Fatalf("shared nomination created a duplicate pool entry: %+v", secondOut.Data.Entries)
+	}
+	if strings.Contains(w.Body.String(), `"nominator"`) || strings.Contains(w.Body.String(), `"nominators"`) || strings.Contains(w.Body.String(), `"nomination_count"`) {
+		t.Fatalf("public response leaked nominator statistics: %s", w.Body.String())
+	}
+
+	public := contestTestRequest(s, "GET", "events/"+e.ID, nil, []*http.Cookie{cookieB})
+	if public.Code != 200 {
+		t.Fatal(public.Body.String())
+	}
+	var publicOut struct {
+		Data struct {
+			Entries       []contest.Entry `json:"entries"`
+			MyNominations []string        `json:"my_nominations"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(public.Body.Bytes(), &publicOut); err != nil {
+		t.Fatal(err)
+	}
+	if len(publicOut.Data.Entries) != 1 || len(publicOut.Data.MyNominations) != 1 || publicOut.Data.MyNominations[0] != entryID {
+		t.Fatalf("personal nomination state did not include shared pool entry: %s", public.Body.String())
+	}
+
+	direct := map[string]any{"version": e.Version, "entry": contest.Entry{ID: entryID}}
+	w = contestTestRequest(s, "POST", "events/"+e.ID+"/nominations", direct, []*http.Cookie{cookieC})
+	if w.Code != 200 {
+		t.Fatalf("direct pool nomination failed: %d %s", w.Code, w.Body.String())
+	}
+	var directOut struct {
+		Data contest.Event `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &directOut); err != nil {
+		t.Fatal(err)
+	}
+	e.Version = directOut.Data.Version
+
+	managerCookie := multiCookie(t, multiRequest(s, "login_local", `{"username":"reader","password":"multi-device-password"}`, nil))
+	manage := contestTestRequest(s, "GET", "events/"+e.ID+"/manage", nil, []*http.Cookie{managerCookie})
+	if manage.Code != 200 {
+		t.Fatal(manage.Body.String())
+	}
+	var manageOut struct {
+		Data contest.Event `json:"data"`
+	}
+	if err := json.Unmarshal(manage.Body.Bytes(), &manageOut); err != nil {
+		t.Fatal(err)
+	}
+	if len(manageOut.Data.Entries) != 1 || manageOut.Data.Entries[0].NominationCount != 3 {
+		t.Fatalf("management nomination count mismatch: %s", manage.Body.String())
+	}
+	if strings.Contains(manage.Body.String(), `"nominator"`) || strings.Contains(manage.Body.String(), `"nominators"`) {
+		t.Fatalf("management response exposed actor identities instead of counts: %s", manage.Body.String())
+	}
+
+	for i, cookie := range []*http.Cookie{cookieA, cookieB, cookieC} {
+		withdraw := map[string]any{"version": e.Version, "entry": contest.Entry{ID: entryID}}
+		w = contestTestRequest(s, "POST", "events/"+e.ID+"/withdraw", withdraw, []*http.Cookie{cookie})
+		if w.Code != 200 {
+			t.Fatalf("withdraw %d failed: %d %s", i, w.Code, w.Body.String())
+		}
+		var out struct {
+			Data contest.Event `json:"data"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		e.Version = out.Data.Version
+		if i < 2 && len(out.Data.Entries) != 1 {
+			t.Fatalf("entry disappeared while other nominators remained: %s", w.Body.String())
+		}
+		if i == 2 && len(out.Data.Entries) != 0 {
+			t.Fatalf("entry remained after last nominator withdrew: %s", w.Body.String())
+		}
 	}
 }
 

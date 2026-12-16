@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -93,14 +94,45 @@ func main() {
 	must(err)
 	_, err = db.Exec("INSERT OR IGNORE INTO users(id,username,nickname,role,status,email,email_verified_at,password_hash) VALUES(1,'contest-preview','本地预览','super_admin','active','preview@example.invalid','2026-11-07',?)", string(hash))
 	must(err)
-	must(os.WriteFile(filepath.Join(cfg.DataDir, "clubs.json"), []byte(`{"data":[{"id":1,"name":"VNFest 同好会","country":"china","visible_by_default":true}]}`), 0600))
+	if _, err := os.Stat(filepath.Join(cfg.DataDir, "clubs.json")); os.IsNotExist(err) {
+		must(os.WriteFile(filepath.Join(cfg.DataDir, "clubs.json"), []byte(`{"data":[{"id":1,"name":"盐城工学院视觉小说同好会","country":"china","visible_by_default":true},{"id":2,"name":"海滨大学视觉小说同好会","country":"china","visible_by_default":true}]}`), 0600))
+	} else {
+		must(err)
+	}
 	must(os.WriteFile(filepath.Join(cfg.DataDir, "clubs_japan.json"), []byte(`{"data":[]}`), 0600))
+	for i := 1; i <= 2; i++ {
+		_, err = db.Exec("INSERT OR IGNORE INTO users(id,username,nickname,role,status,email,email_verified_at,password_hash) VALUES(?,?,?,'manager','active',?,'2026-11-07',?)", i+1, fmt.Sprintf("school%d", i), "活动负责人", fmt.Sprintf("school%d@example.invalid", i), string(hash))
+		must(err)
+		_, err = db.Exec("INSERT OR IGNORE INTO club_memberships(id,user_id,club_id,country,role,status) VALUES(?,?,?,'china','manager','active')", i, i+1, i)
+		must(err)
+	}
 	server, err := httpapi.New(cfg, db, filestore.New(cfg.DataDir, cfg.UploadDir), &sessionstore.Manager{Store: sessionstore.New(db), CookieName: "PHPSESSID", Lifetime: 24 * time.Hour})
 	must(err)
 	addr := fmt.Sprintf("127.0.0.1:%d", *port)
 	fmt.Println("Loopback-only preview:", cfg.SiteURL+"/admin/contests/index.html?club_id=1&country=china")
 	fmt.Println("Synthetic local account: contest-preview / preview-local-2026")
-	must((&http.Server{Addr: addr, Handler: server, ReadHeaderTimeout: 10 * time.Second}).ListenAndServe())
+	must((&http.Server{Addr: addr, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/preview" {
+			http.ServeFile(w, r, filepath.Join(root, ".local/dual-studio/login.html"))
+			return
+		}
+		if r.URL.Path == "/admin/contests/index.html" && r.URL.Query().Has("theme") {
+			http.Redirect(w, r, "/admin/contests/studio.html?"+r.URL.RawQuery, http.StatusFound)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/contests/") && len(strings.Split(strings.Trim(r.URL.Path, "/"), "/")) <= 2 {
+			http.ServeFile(w, r, filepath.Join(root, "contest-app/dist/contests.html"))
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/contest-assets/") && filepath.Base(r.URL.Path) == strings.TrimPrefix(r.URL.Path, "/contest-assets/") {
+			asset := filepath.Join(root, "contest-app/dist/contest-assets", filepath.Base(r.URL.Path))
+			if info, err := os.Stat(asset); err == nil && info.Mode().IsRegular() {
+				http.ServeFile(w, r, asset)
+				return
+			}
+		}
+		server.ServeHTTP(w, r)
+	}), ReadHeaderTimeout: 10 * time.Second}).ListenAndServe())
 }
 func must(err error) {
 	if err != nil {

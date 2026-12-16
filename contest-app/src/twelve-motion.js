@@ -3,13 +3,14 @@ let activeTransition,revision=0;
 export function switchTwelveView(update){
   const ticket=++revision;
   activeTransition?.skipTransition();
-  if(!document.startViewTransition||matchMedia('(prefers-reduced-motion: reduce), (max-width: 1080px)').matches){
+  if(!document.startViewTransition||matchMedia('(max-width: 820px), (prefers-reduced-motion: reduce)').matches){
     delete document.documentElement.dataset.twelveTransition;
     return update();
   }
   document.documentElement.dataset.twelveTransition='true';
   const transition=document.startViewTransition(()=>ticket===revision?update():undefined);
   activeTransition=transition;
+  transition.ready.catch(()=>{});
   transition.finished.catch(()=>{}).finally(()=>{
     if(activeTransition===transition){activeTransition=null;delete document.documentElement.dataset.twelveTransition}
   });

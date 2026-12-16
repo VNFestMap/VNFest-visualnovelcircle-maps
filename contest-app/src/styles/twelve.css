@@ -36,7 +36,7 @@
 .contest-participation .phase-nav {background:var(--surface);margin-bottom:30px;top:0}
 .contest-participation .phase-tabs {margin:0;gap:28px}
 .contest-participation .phase-panel {min-height:440px}
-@media(min-width:1081px) and (prefers-reduced-motion:no-preference){
+@media(prefers-reduced-motion:no-preference){
  .contest-participation .phase-panel {view-transition-name:twelve-phase}
  .contest-participation .chapter-art {view-transition-name:twelve-art}
 }

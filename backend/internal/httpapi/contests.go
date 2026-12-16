@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -10,15 +11,18 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
 	"maps"
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/VNFestMap/galgame-community-map/backend/internal/contest"
+	_ "golang.org/x/image/webp"
 )
 
 func contestHash(s string) string { b := sha256.Sum256([]byte(s)); return hex.EncodeToString(b[:]) }
@@ -52,26 +56,53 @@ func (s *Server) contestRateIdentity(r *http.Request) string {
 	}
 	return "ip:" + contestHash(clientIP(r))
 }
-func (s *Server) contestClubName(r *http.Request, club int64, country string) string {
+func normalizeContestClubLogo(raw string) string {
+	value := strings.TrimSpace(raw)
+	if value == "" || len(value) > 600 || strings.ContainsAny(value, "\"'<>\\") {
+		return ""
+	}
+	lower := strings.ToLower(value)
+	if strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") {
+		parsed, err := url.Parse(value)
+		if err == nil && parsed.Host != "" {
+			return value
+		}
+		return ""
+	}
+	value = strings.TrimPrefix(value, "./")
+	if strings.HasPrefix(value, "/") {
+		if strings.HasPrefix(value, "//") {
+			return ""
+		}
+		value = strings.TrimPrefix(value, "/")
+	}
+	if publicAPILogoPath.MatchString(value) {
+		return "/" + value
+	}
+	return ""
+}
+
+func (s *Server) contestClubProfile(ctx context.Context, club int64, country string) (string, string, bool) {
 	fallback := fmt.Sprintf("同好会 #%d", club)
 	if s.files == nil {
-		return fallback
+		return fallback, "", false
 	}
 	file := "clubs.json"
 	if country == "japan" {
 		file = "clubs_japan.json"
 	}
 	var doc map[string]any
-	if s.files.ReadJSON(r.Context(), file, &doc) != nil {
-		return fallback
+	if s.files.ReadJSON(ctx, file, &doc) != nil {
+		return fallback, "", false
 	}
 	for _, v := range anySlice(doc["data"]) {
 		if row, ok := v.(map[string]any); ok && integerValue(row["id"]) == club {
-			return firstNonEmpty(stringValue(row["name"]), fallback)
+			return firstNonEmpty(stringValue(row["name"]), fallback), normalizeContestClubLogo(stringValue(row["logo_url"])), true
 		}
 	}
-	return fallback
+	return fallback, "", false
 }
+
 func contestError(w http.ResponseWriter, status int, code string, err error) {
 	writeJSONStatus(w, status, map[string]any{"success": false, "code": code, "message": err.Error(), "server_time": time.Now().Unix()})
 }
@@ -86,9 +117,29 @@ func (s *Server) contestLoad(ctx context.Context, id string) (contest.Event, err
 		return e, err
 	}
 	err = json.Unmarshal([]byte(raw), &e)
+	for i := range e.Entries {
+		e.Entries[i].NominationCount = 0
+		entry := &e.Entries[i]
+		if !entry.TitleEdited && len(entry.Sources) == 1 && entry.Sources[0].Provider == "vndb_character" && strings.TrimSpace(entry.Original) != "" && !strings.ContainsFunc(entry.Title, func(r rune) bool { return r > 127 }) {
+			entry.Title = entry.Original
+		}
+	}
+	e.Template = e.Template.Normalized()
+	if name, logo, found := s.contestClubProfile(ctx, e.Club, e.Country); found {
+		if e.ClubName == "" || strings.HasPrefix(e.ClubName, "同好会 #") {
+			e.ClubName = name
+		}
+		e.ClubLogo = logo
+	}
 	return e, err
 }
 func (s *Server) contestSave(ctx context.Context, e *contest.Event, expected int) error {
+	return s.contestPersist(ctx, e, expected, "", "")
+}
+
+// Ballot writes change only the current stage, affected units and this voter's heads.
+// Keep the same optimistic lock and immutable event snapshot for both write paths.
+func (s *Server) contestPersist(ctx context.Context, e *contest.Event, expected int, voter, unitID string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -116,6 +167,46 @@ func (s *Server) contestSave(ctx context.Context, e *contest.Event, expected int
 	}
 	if _, err = tx.ExecContext(ctx, "INSERT INTO contest_snapshots(event_id,version,payload,created_at) VALUES(?,?,?,?)", e.ID, e.Version, string(raw), time.Now().Unix()); err != nil {
 		return err
+	}
+	if voter != "" {
+		st := e.Active()
+		if st == nil {
+			return fmt.Errorf("投票阶段不存在")
+		}
+		data, err := json.Marshal(st)
+		if err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, "UPDATE contest_stages SET payload=? WHERE event_id=? AND id=?", string(data), e.ID, st.ID); err != nil {
+			return err
+		}
+		for _, u := range st.Units {
+			if unitID != "" && unitID != u.ID {
+				continue
+			}
+			b, ok := u.Ballots[voter]
+			if !ok {
+				return fmt.Errorf("缺少分组选票")
+			}
+			data, err = json.Marshal(u)
+			if err != nil {
+				return err
+			}
+			if _, err = tx.ExecContext(ctx, "UPDATE contest_units SET payload=? WHERE event_id=? AND stage_id=? AND id=?", string(data), e.ID, st.ID, u.ID); err != nil {
+				return err
+			}
+			data, err = json.Marshal(b)
+			if err != nil {
+				return err
+			}
+			if _, err = tx.ExecContext(ctx, "DELETE FROM contest_ballots WHERE event_id=? AND stage_id=? AND unit_id=? AND actor=?", e.ID, st.ID, u.ID, voter); err != nil {
+				return err
+			}
+			if _, err = tx.ExecContext(ctx, "INSERT INTO contest_ballots(event_id,stage_id,unit_id,actor,version,payload) VALUES(?,?,?,?,?,?)", e.ID, st.ID, u.ID, voter, b.Version, string(data)); err != nil {
+				return err
+			}
+		}
+		return tx.Commit()
 	}
 	for _, table := range []string{"contest_stages", "contest_entries", "contest_sources", "contest_units", "contest_results"} {
 		if _, err = tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE event_id=?", e.ID); err != nil {
@@ -201,6 +292,74 @@ func (s *Server) contestCSRF(w http.ResponseWriter, r *http.Request) bool {
 	v := r.Header.Get("X-Contest-CSRF")
 	return len(v) == 32 && subtle.ConstantTimeCompare([]byte(v), []byte(c.Value)) == 1
 }
+
+func (s *Server) contestUpload(w http.ResponseWriter, r *http.Request) {
+	if s.files == nil {
+		contestError(w, 503, "storage_unavailable", fmt.Errorf("图片上传服务不可用"))
+		return
+	}
+	if !s.contestCSRF(w, r) {
+		contestError(w, 403, "csrf_invalid", fmt.Errorf("请求校验失败，请刷新页面"))
+		return
+	}
+	if !allowRateKey("contest-upload:"+s.contestRateIdentity(r), 60, time.Minute) {
+		contestError(w, 429, "rate_limited", fmt.Errorf("上传请求较多，请稍后重试"))
+		return
+	}
+	eventID := strings.TrimSpace(r.URL.Query().Get("event_id"))
+	if eventID == "" {
+		contestError(w, 400, "event_required", fmt.Errorf("缺少活动标识"))
+		return
+	}
+	e, err := s.contestLoad(r.Context(), eventID)
+	if err != nil {
+		contestError(w, 404, "not_found", fmt.Errorf("活动不存在"))
+		return
+	}
+	if !s.contestManager(r, e.Club, e.Country) {
+		contestError(w, 403, "forbidden", fmt.Errorf("没有同好会管理权限"))
+		return
+	}
+	if !e.SettingsEditable() {
+		contestError(w, 409, "settings_locked", fmt.Errorf("进入海选后模板素材已锁定"))
+		return
+	}
+	uploaded, err := parseUploadedImage(w, r, "file", postImageMaxBytes)
+	if r.MultipartForm != nil {
+		defer r.MultipartForm.RemoveAll()
+	}
+	if err != nil {
+		contestError(w, 422, "invalid_upload", err)
+		return
+	}
+	if len(uploaded.Bytes) > 5<<20 {
+		contestError(w, 422, "invalid_upload", fmt.Errorf("图片大小不能超过 5MB"))
+		return
+	}
+	width, height := 0, 0
+	config, _, decodeErr := image.DecodeConfig(bytes.NewReader(uploaded.Bytes))
+	if decodeErr != nil || config.Width < 1 || config.Height < 1 {
+		contestError(w, 422, "invalid_upload", fmt.Errorf("图片内容无法识别"))
+		return
+	}
+	if config.Width > postImageMaxSide || config.Height > postImageMaxSide || int64(config.Width)*int64(config.Height) > postImageMaxPixels {
+		contestError(w, 422, "invalid_upload", fmt.Errorf("图片尺寸过大"))
+		return
+	}
+	width, height = config.Width, config.Height
+	relative := filepath.ToSlash(filepath.Join("contests", safeUploadID(e.ID), contest.ID()+"."+uploaded.Ext))
+	if err := s.files.SaveUpload(r.Context(), relative, bytes.NewReader(uploaded.Bytes)); err != nil {
+		contestError(w, 500, "upload_failed", fmt.Errorf("无法保存图片"))
+		return
+	}
+	result := map[string]any{"url": "/uploads/" + relative}
+	if width > 0 {
+		result["width"] = width
+		result["height"] = height
+	}
+	contestOK(w, result)
+}
+
 func (s *Server) contestIdentity(w http.ResponseWriter, r *http.Request, e contest.Event, code string) (string, error) {
 	now := time.Now().Unix()
 	actor := ""
@@ -268,9 +427,12 @@ func (s *Server) contestIdentity(w http.ResponseWriter, r *http.Request, e conte
 	return actor, nil
 }
 func contestPublic(e contest.Event, actor string) map[string]any {
+	e.Template = e.Template.Normalized()
 	entries := append([]contest.Entry{}, e.Entries...)
 	for i := range entries {
 		entries[i].Nominator = ""
+		entries[i].Nominators = nil
+		entries[i].NominationCount = 0
 	}
 	stages := []map[string]any{}
 	for _, st := range e.Stages {
@@ -280,6 +442,10 @@ func contestPublic(e contest.Event, actor string) map[string]any {
 		units := []map[string]any{}
 		for _, u := range st.Units {
 			view := map[string]any{"id": u.ID, "name": u.Name, "entries": u.Entries, "take": u.Take, "score_mode": u.ScoreMode}
+			if u.GroupVote {
+				view["group_vote"] = true
+				view["start_rank"] = u.StartRank
+			}
 			if b, ok := u.Ballots[actor]; ok {
 				view["ballot"] = map[string]any{"values": b.Values, "version": b.Version}
 			}
@@ -299,11 +465,7 @@ func contestPublic(e contest.Event, actor string) map[string]any {
 			}
 			units = append(units, view)
 		}
-		status := st.Status
-		if status == "open" && time.Now().Unix() >= st.Deadline {
-			status = "closed"
-		}
-		stages = append(stages, map[string]any{"id": st.ID, "kind": st.Kind, "name": st.Name, "round": st.Round, "parent": st.Parent, "status": status, "deadline": st.Deadline, "units": units, "rules": st.Rules})
+		stages = append(stages, map[string]any{"id": st.ID, "kind": st.Kind, "name": st.Name, "round": st.Round, "parent": st.Parent, "status": st.Status, "deadline": st.Deadline, "units": units, "rules": st.Rules})
 	}
 	ops := []map[string]any{}
 	for _, op := range e.Operations {
@@ -311,10 +473,51 @@ func contestPublic(e contest.Event, actor string) map[string]any {
 			ops = append(ops, map[string]any{"action": op.Action, "reason": op.Reason, "at": op.At})
 		}
 	}
-	return map[string]any{"id": e.ID, "slug": e.Slug, "title": e.Title, "description": e.Description, "club_name": e.ClubName, "club_id": e.Club, "country": e.Country, "type": e.Type, "status": e.Status, "version": e.Version, "rules": e.Rules, "entries": entries, "stages": stages, "current": e.Current, "results": e.Results, "operations": ops}
+	return map[string]any{"id": e.ID, "slug": e.Slug, "title": e.Title, "description": e.Description, "club_name": e.ClubName, "club_logo": e.ClubLogo, "club_id": e.Club, "country": e.Country, "type": e.Type, "status": e.Status, "version": e.Version, "rules": e.Rules, "template": e.Template, "entries": entries, "stages": stages, "current": e.Current, "results": e.Results, "operations": ops}
+}
+
+func contestManageView(e contest.Event) contest.Event {
+	view := e
+	view.Template = view.Template.Normalized()
+	view.Entries = append([]contest.Entry(nil), e.Entries...)
+	for i := range view.Entries {
+		view.Entries[i].NominationCount = view.Entries[i].NominatorCount()
+		view.Entries[i].Nominator = ""
+		view.Entries[i].Nominators = nil
+	}
+	return view
+}
+
+// Qualifying entries are disjoint. A single flat ballot covers every pool.
+func splitPoolVote(st *contest.Stage, in *contestInput) error {
+	if in.Unit != "" || len(st.Units) == 0 {
+		return fmt.Errorf("请完成全部海选分组后统一提交")
+	}
+	in.pools = make(map[string]map[string]int)
+	matched := 0
+	for _, u := range st.Units {
+		group := map[string]int{}
+		for _, id := range u.Entries {
+			if n, ok := in.Values[id]; ok {
+				group[id] = n
+				matched++
+			}
+		}
+		if len(group) < st.Rules.Minimum || len(group) > st.Rules.MaxSelect {
+			return fmt.Errorf("每组请选择 %d 至 %d 部作品", st.Rules.Minimum, st.Rules.MaxSelect)
+		}
+		in.pools[u.ID] = group
+	}
+	if matched != len(in.Values) {
+		return fmt.Errorf("存在无效海选作品")
+	}
+	return nil
 }
 
 type contestInput struct {
+	Early        bool `json:"early"`
+	pools        map[string]map[string]int
+	replays      int
 	Version      int                 `json:"version"`
 	Title        string              `json:"title"`
 	Description  string              `json:"description"`
@@ -322,6 +525,7 @@ type contestInput struct {
 	Club         int64               `json:"club_id"`
 	Country      string              `json:"country"`
 	Rules        contest.Rules       `json:"rules"`
+	Template     *contest.Template   `json:"template"`
 	Deadline     int64               `json:"deadline"`
 	RoundSeconds int64               `json:"round_seconds"`
 	Reason       string              `json:"reason"`
@@ -361,10 +565,12 @@ func (s *Server) contests(w http.ResponseWriter, r *http.Request) {
 		http.SetCookie(w, &http.Cookie{Name: "contest_csrf", Value: token, Path: "/api/contests/", HttpOnly: true, Secure: r.TLS != nil || strings.HasPrefix(s.cfg.SiteURL, "https:"), SameSite: http.SameSiteStrictMode})
 		id, role := s.optionalSessionUser(r)
 		memberships := []map[string]any{}
+		nickname := ""
 		if id != nil && role != "" {
 			memberships = s.memberships(r.Context(), *id)
+			_ = s.db.QueryRowContext(r.Context(), "SELECT COALESCE(NULLIF(TRIM(nickname), ''), username) FROM users WHERE id = ?", *id).Scan(&nickname)
 		}
-		contestOK(w, map[string]any{"csrf": token, "user_id": id, "role": role, "memberships": memberships})
+		contestOK(w, map[string]any{"csrf": token, "user_id": id, "role": role, "nickname": nickname, "memberships": memberships})
 		return
 	}
 	if path == "catalog/search" || strings.HasPrefix(path, "catalog/entries/") {
@@ -381,6 +587,14 @@ func (s *Server) contests(w http.ResponseWriter, r *http.Request) {
 		} else {
 			s.contestCatalogDetail(w, r, parts)
 		}
+		return
+	}
+	if path == "uploads" {
+		if r.Method != http.MethodPost {
+			methodNotAllowed(w, "POST")
+			return
+		}
+		s.contestUpload(w, r)
 		return
 	}
 	if parts[0] != "events" {
@@ -419,8 +633,13 @@ func (s *Server) contests(w http.ResponseWriter, r *http.Request) {
 			contestError(w, 403, "forbidden", fmt.Errorf("没有同好会管理权限"))
 			return
 		}
-		e := contest.Event{ID: contest.ID(), Title: in.Title, Description: in.Description, Club: in.Club, Country: in.Country, Type: in.Type, Status: "draft", Rules: in.Rules, RoundSeconds: in.RoundSeconds, NominationDeadline: in.Deadline, Entries: []contest.Entry{}, Stages: []contest.Stage{}}
-		e.ClubName = s.contestClubName(r, e.Club, e.Country)
+		in.Rules.Reviewed = false
+		template := contest.Template{Preset: "neutral"}
+		if in.Template != nil {
+			template = in.Template.Normalized()
+		}
+		e := contest.Event{ID: contest.ID(), Title: in.Title, Description: in.Description, Club: in.Club, Country: in.Country, Type: in.Type, Status: "draft", Rules: in.Rules, Template: template, RoundSeconds: in.RoundSeconds, NominationDeadline: in.Deadline, Entries: []contest.Entry{}, Stages: []contest.Stage{}}
+		e.ClubName, e.ClubLogo, _ = s.contestClubProfile(r.Context(), e.Club, e.Country)
 		e.Slug = e.ID
 		if err := e.Validate(); err != nil {
 			contestError(w, 400, "invalid_settings", err)
@@ -440,6 +659,10 @@ func (s *Server) contests(w http.ResponseWriter, r *http.Request) {
 		contestError(w, 404, "not_found", fmt.Errorf("活动不存在"))
 		return
 	}
+	if (in.Club != 0 && in.Club != e.Club) || (in.Country != "" && in.Country != e.Country) || (r.URL.Query().Has("club_id") && (r.URL.Query().Get("club_id") != fmt.Sprint(e.Club) || r.URL.Query().Get("country") != e.Country)) {
+		contestError(w, 404, "not_found", fmt.Errorf("该同好会没有此活动"))
+		return
+	}
 	manager := s.contestManager(r, e.Club, e.Country)
 	action := ""
 	if len(parts) > 2 {
@@ -450,12 +673,26 @@ func (s *Server) contests(w http.ResponseWriter, r *http.Request) {
 			contestError(w, 404, "not_found", fmt.Errorf("活动尚未发布"))
 			return
 		}
+		if action == "members" {
+			w.Header().Set("Cache-Control", "private, no-store")
+			if !manager {
+				contestError(w, 403, "forbidden", fmt.Errorf("没有管理权限"))
+				return
+			}
+			report, reportErr := s.contestMembers(r.Context(), e)
+			if reportErr != nil {
+				contestError(w, 500, "storage_error", fmt.Errorf("成员详情加载失败"))
+				return
+			}
+			contestOK(w, report)
+			return
+		}
 		if action == "manage" {
 			if !manager {
 				contestError(w, 403, "forbidden", fmt.Errorf("没有管理权限"))
 				return
 			}
-			contestOK(w, e)
+			contestOK(w, contestManageView(e))
 			return
 		}
 		if action == "operations" || action == "codes" {
@@ -503,7 +740,9 @@ func (s *Server) contests(w http.ResponseWriter, r *http.Request) {
 				contestError(w, 403, "forbidden", fmt.Errorf("没有管理权限"))
 				return
 			}
-			p, err := e.Preview(time.Now().Unix())
+			now := time.Now().Unix()
+			p, err := e.Preview(now)
+			p.Version = e.Version
 			if err != nil {
 				contestError(w, 409, "not_ready", err)
 				return
@@ -538,6 +777,16 @@ func (s *Server) contests(w http.ResponseWriter, r *http.Request) {
 			_ = s.db.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM contest_participants WHERE event_id=? AND actor=?", e.ID, actor).Scan(&participantCount)
 		}
 		view["participating"] = participantCount > 0
+		view["can_withdraw"] = (e.Type == "twelve" || e.Rules.Module == "bracket")
+		if (e.Type == "twelve" || e.Rules.Module == "bracket") && actor != "" {
+			mine := []string{}
+			for _, entry := range e.Entries {
+				if entry.HasNominator(actor) && entry.Status == "active" {
+					mine = append(mine, entry.ID)
+				}
+			}
+			view["my_nominations"] = mine
+		}
 		contestOK(w, view)
 		return
 	}
@@ -559,7 +808,7 @@ func (s *Server) contests(w http.ResponseWriter, r *http.Request) {
 		contestOK(w, map[string]any{"ready": actor != ""})
 		return
 	}
-	if action == "nominations" || action == "ballot" {
+	if action == "nominations" || action == "withdraw" || action == "ballot" {
 		actor, err := s.contestIdentity(w, r, e, "")
 		if err != nil {
 			contestError(w, 403, "identity_required", err)
@@ -567,8 +816,14 @@ func (s *Server) contests(w http.ResponseWriter, r *http.Request) {
 		}
 		if action == "ballot" {
 			if st := e.Stage(in.Stage); st != nil {
+				if st.Kind == "qualify" && st.Rules.Module != "" {
+					if err := splitPoolVote(st, &in); err != nil {
+						contestError(w, 409, "submission_rejected", err)
+						return
+					}
+				}
 				for _, u := range st.Units {
-					if u.ID != in.Unit {
+					if u.ID != in.Unit && in.pools == nil {
 						continue
 					}
 					heads := append([]contest.Ballot{}, u.History...)
@@ -577,9 +832,17 @@ func (s *Server) contests(w http.ResponseWriter, r *http.Request) {
 					}
 					for _, b := range heads {
 						if b.Actor == actor && b.Key == in.Key {
-							if !maps.Equal(b.Values, in.Values) {
+							expected := in.Values
+							if in.pools != nil {
+								expected = in.pools[u.ID]
+							}
+							if !maps.Equal(b.Values, expected) {
 								contestError(w, 409, "idempotency_conflict", fmt.Errorf("幂等键内容不同"))
 								return
+							}
+							if in.pools != nil {
+								in.replays++
+								break
 							}
 							contestOK(w, contestPublic(e, actor))
 							return
@@ -587,6 +850,14 @@ func (s *Server) contests(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			}
+		}
+		if in.replays > 0 {
+			if in.replays != len(in.pools) {
+				contestError(w, 409, "idempotency_conflict", fmt.Errorf("分组选票不一致"))
+				return
+			}
+			contestOK(w, contestPublic(e, actor))
+			return
 		}
 		limit := 60
 		if action == "ballot" {
@@ -600,19 +871,41 @@ func (s *Server) contests(w http.ResponseWriter, r *http.Request) {
 			contestError(w, 409, "version_conflict", fmt.Errorf("活动已更新，请重新加载后提交"))
 			return
 		}
-		if action == "nominations" {
-			err = s.contestValidateForEvent(r, e, &in.Entry)
-			if err == nil {
+		if action == "withdraw" {
+			err = e.WithdrawNomination(actor, in.Entry.ID, now)
+		} else if action == "nominations" {
+			if e.Type == "twelve" && strings.TrimSpace(in.Entry.ID) != "" {
 				err = e.Nominate(actor, in.Entry, false, now)
+			} else {
+				err = s.contestValidateForEvent(r, e, &in.Entry)
+				if err == nil {
+					err = e.Nominate(actor, in.Entry, false, now)
+				}
 			}
 		} else {
-			err = e.Vote(in.Stage, in.Unit, actor, in.Key, in.Values, now)
+			if in.pools != nil && (e.Active() == nil || e.Current != in.Stage) {
+				err = fmt.Errorf("海选已结束")
+			} else if in.pools != nil {
+				// The request owns this snapshot. Persist only once, after all groups pass.
+				for _, u := range e.Active().Units {
+					if err = e.Vote(in.Stage, u.ID, actor, in.Key, in.pools[u.ID], now); err != nil {
+						break
+					}
+				}
+			} else {
+				err = e.Vote(in.Stage, in.Unit, actor, in.Key, in.Values, now)
+			}
 		}
 		if err != nil {
 			contestError(w, 409, "submission_rejected", err)
 			return
 		}
-		if err = s.contestSave(r.Context(), &e, in.Version); err != nil {
+		if action == "ballot" {
+			err = s.contestPersist(r.Context(), &e, in.Version, actor, in.Unit)
+		} else {
+			err = s.contestSave(r.Context(), &e, in.Version)
+		}
+		if err != nil {
 			contestError(w, 409, "version_conflict", err)
 			return
 		}
@@ -634,18 +927,37 @@ func (s *Server) contests(w http.ResponseWriter, r *http.Request) {
 	userID, _ := s.optionalSessionUser(r)
 	public := false
 	switch action {
-	case "settings":
-		if e.Status != "draft" {
-			err = fmt.Errorf("开始后规则已锁定")
+	case "settings", "review":
+		if (e.Rules.Module != "" && in.Rules.Module == "") || (e.Type == "moe" && in.Rules.Module != e.Rules.Module) {
+			err = fmt.Errorf("请在独立工作台配置赛制")
 			break
 		}
+		if !e.SettingsEditable() {
+			err = fmt.Errorf("进入海选后规则已锁定")
+			break
+		}
+		draft := e.Status == "draft"
+		in.Rules.Reviewed = draft && action == "review" && in.Rules.Module != ""
 		e.Title = in.Title
 		e.Description = in.Description
 		e.Rules = in.Rules
+		if in.Template != nil {
+			e.Template = in.Template.Normalized()
+		}
 		e.RoundSeconds = in.RoundSeconds
 		e.NominationDeadline = in.Deadline
+		if !draft {
+			if stage := e.Active(); stage != nil && stage.Kind == "nomination" {
+				stage.Deadline = e.NominationDeadline
+				stage.Rules = e.Rules
+			}
+		}
 		err = e.Validate()
 	case "publish":
+		if e.Rules.Module != "" && !e.Rules.Reviewed {
+			err = fmt.Errorf("请先提交启动配置")
+			break
+		}
 		err = e.Publish(now)
 	case "open":
 		st := e.Active()
@@ -673,18 +985,55 @@ func (s *Server) contests(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	case "confirm":
-		err = e.Confirm(now, in.Reason, in.Decisions)
-		public = len(in.Decisions) > 0
-	case "reorder":
-		if strings.TrimSpace(in.Reason) == "" {
-			err = fmt.Errorf("请填写调整原因")
-		} else {
-			err = e.Reorder(in.IDs)
+		st := e.Active()
+		if st == nil || e.Status != "active" || (in.Stage != "" && in.Stage != st.ID) {
+			err = fmt.Errorf("请结算当前开放中的阶段")
+			break
 		}
-	case "pause", "resume":
+		if len(in.Decisions) > 0 {
+			if st.Kind != "runoff" || (st.Status != "open" && st.Status != "tie") {
+				err = fmt.Errorf("仅平票加赛可进行裁定")
+				break
+			}
+		} else if st.Status != "open" {
+			err = fmt.Errorf("当前阶段不在开放状态")
+			break
+		}
 		if strings.TrimSpace(in.Reason) == "" {
-			err = fmt.Errorf("请填写原因")
-		} else if action == "pause" && e.Status == "active" {
+			if len(in.Decisions) > 0 {
+				in.Reason = "平票裁定"
+			} else {
+				in.Reason = "手动截止并结算 · " + st.Name
+			}
+		}
+		err = e.Confirm(now, in.Reason, in.Decisions)
+		public = len(in.Decisions) > 0 || in.Early
+	case "unstart":
+		st := e.Active()
+		if st == nil || st.ID != in.Stage || (st.Kind != "qualify" && !(st.Kind == "final" && st.Rules.Module == "tier")) || st.Status != "open" || e.Status != "active" || st.Rules.Module == "" {
+			err = fmt.Errorf("仅开放中的海选或偏好排序可以退回")
+			break
+		}
+		for _, u := range st.Units {
+			if len(u.Ballots) > 0 || len(u.History) > 0 {
+				err = fmt.Errorf("已有选票，无法退回分组")
+				break
+			}
+		}
+		if err == nil {
+			st.Status = "ready"
+			st.ID = contest.ID()
+			for i := range st.Units {
+				st.Units[i].ID = contest.ID()
+			}
+			e.Current = st.ID
+			in.Reason = "退回待开启，重新核对分组"
+			public = true
+		}
+	case "reorder":
+		err = e.Reorder(in.IDs)
+	case "pause", "resume":
+		if action == "pause" && e.Status == "active" {
 			e.Status = "paused"
 		} else if action == "resume" && e.Status == "paused" {
 			e.Status = "active"
@@ -694,10 +1043,13 @@ func (s *Server) contests(w http.ResponseWriter, r *http.Request) {
 		public = true
 	case "deadline":
 		st := e.Active()
-		if st == nil || st.Status != "open" || st.Deadline <= now || in.Deadline <= now || strings.TrimSpace(in.Reason) == "" {
-			err = fmt.Errorf("只能调整尚未截止的轮次，且需填写原因")
-		} else {
-			st.Deadline = in.Deadline
+		if st == nil || e.Status == "completed" || in.Deadline <= 0 || (in.Stage != "" && in.Stage != st.ID) {
+			err = fmt.Errorf("请为当前阶段选择有效的提醒时间")
+			break
+		}
+		st.Deadline = in.Deadline
+		if st.Kind == "nomination" {
+			e.NominationDeadline = in.Deadline
 		}
 		public = true
 	default:
@@ -708,12 +1060,31 @@ func (s *Server) contests(w http.ResponseWriter, r *http.Request) {
 		contestError(w, 409, "operation_rejected", err)
 		return
 	}
+	if public && strings.TrimSpace(in.Reason) == "" {
+		in.Reason = map[string]string{"pause": "暂停活动", "resume": "恢复活动", "deadline": "调整提醒时间", "confirm": "平票裁定"}[action]
+	}
 	e.Log(fmt.Sprint(*userID), action, in.Reason, public)
 	if err = s.contestSave(r.Context(), &e, in.Version); err != nil {
 		contestError(w, 409, "version_conflict", err)
 		return
 	}
-	contestOK(w, e)
+	if action == "confirm" && e.Rules.Module != "" && e.Status == "active" {
+		if st := e.Active(); st != nil && st.Status == "ready" {
+			wanted := map[string]bool{}
+			for _, u := range st.Units {
+				for _, id := range u.Entries {
+					wanted[id] = true
+				}
+			}
+			for _, x := range e.Entries {
+				if wanted[x.ID] {
+					s.queueCover(x.ImageSmall)
+					s.queueCover(x.Image)
+				}
+			}
+		}
+	}
+	contestOK(w, contestManageView(e))
 }
 func (s *Server) contestList(w http.ResponseWriter, r *http.Request) {
 	club, _ := strconv.ParseInt(r.URL.Query().Get("club_id"), 10, 64)
@@ -736,7 +1107,33 @@ func (s *Server) contestList(w http.ResponseWriter, r *http.Request) {
 		q += " AND kind=?"
 		args = append(args, kind)
 	}
-	q += " ORDER BY id DESC LIMIT 100"
+	pageMode := !manage && r.URL.Query().Has("page")
+	const pageSize = 12
+	if pageMode {
+		page, err := strconv.Atoi(r.URL.Query().Get("page"))
+		if err != nil || page < 1 || page > 1000000 {
+			contestError(w, 400, "invalid_page", fmt.Errorf("页码无效"))
+			return
+		}
+		if status := r.URL.Query().Get("status"); status != "" {
+			q += " AND status=?"
+			args = append(args, status)
+		}
+		if term := strings.TrimSpace(r.URL.Query().Get("q")); term != "" {
+			title, clubName := "json_extract(payload,'$.title')", "json_extract(payload,'$.club_name')"
+			if s.cfg.DBDriver == "mysql" {
+				title = "JSON_UNQUOTE(" + title + ")"
+				clubName = "JSON_UNQUOTE(" + clubName + ")"
+			}
+			q += " AND (instr(lower(" + title + "),?)>0 OR instr(lower(" + clubName + "),?)>0)"
+			term = strings.ToLower(term)
+			args = append(args, term, term)
+		}
+		q += " ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'paused' THEN 1 ELSE 2 END, id DESC LIMIT ? OFFSET ?"
+		args = append(args, pageSize+1, (page-1)*pageSize)
+	} else {
+		q += " ORDER BY id DESC LIMIT 100"
+	}
 	rows, err := s.db.QueryContext(r.Context(), q, args...)
 	if err != nil {
 		contestError(w, 503, "schema_unavailable", fmt.Errorf("赛事数据尚未准备"))
@@ -748,8 +1145,28 @@ func (s *Server) contestList(w http.ResponseWriter, r *http.Request) {
 		var raw string
 		var e contest.Event
 		if rows.Scan(&raw) == nil && json.Unmarshal([]byte(raw), &e) == nil {
-			out = append(out, map[string]any{"id": e.ID, "slug": e.Slug, "title": e.Title, "type": e.Type, "status": e.Status, "version": e.Version, "club_name": e.ClubName, "club_id": e.Club, "country": e.Country})
+			row := map[string]any{"id": e.ID, "slug": e.Slug, "title": e.Title, "type": e.Type, "status": e.Status, "version": e.Version, "club_name": e.ClubName, "club_id": e.Club, "country": e.Country}
+			if st := e.Active(); st != nil && e.Status == "active" {
+				row["phase"] = st.Kind
+				row["phase_status"] = st.Status
+				if st.Status == "open" {
+					row["deadline"] = st.Deadline
+				}
+			}
+			out = append(out, row)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		contestError(w, 500, "storage_error", err)
+		return
+	}
+	if pageMode {
+		more := len(out) > pageSize
+		if more {
+			out = out[:pageSize]
+		}
+		contestOK(w, map[string]any{"items": out, "more": more})
+		return
 	}
 	contestOK(w, out)
 }

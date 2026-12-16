@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>前往活动中控 · VNFest</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      display: grid;
+      min-height: 100vh;
+      margin: 0;
+      padding: 24px;
+      place-items: center;
+      background: #f7f7f6;
+      color: #282828;
+      font: 14px/1.7 system-ui, "Microsoft YaHei", sans-serif;
+    }
+    main { width: min(100%, 520px); }
+    .eyebrow {
+      margin: 0 0 12px;
+      color: #777774;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .08em;
+    }
+    .card {
+      padding: 28px;
+      border: 1px solid #dededa;
+      border-radius: 12px;
+      background: #fff;
+    }
+    .mark {
+      display: grid;
+      width: 36px;
+      height: 36px;
+      margin-bottom: 18px;
+      place-items: center;
+      border: 1px solid #cfcfcb;
+      border-radius: 999px;
+      color: #555552;
+      font-weight: 700;
+    }
+    h1 { margin: 0 0 8px; font-size: 24px; line-height: 1.35; letter-spacing: -.02em; }
+    p { margin: 0; color: #686866; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px;
+      padding: 0 16px;
+      border: 1px solid #cfcfcb;
+      border-radius: 999px;
+      background: #fff;
+      color: #2d2d2b;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .pill:hover { background: #f0f0ed; }
+    .pill.primary { border-color: #303030; background: #303030; color: #fff; }
+    .pill.primary:hover { background: #202020; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">VNFest · 活动管理</p>
+    <section class="card" aria-live="polite">
+      <div class="mark" aria-hidden="true">↗</div>
+      <h1 id="title">正在前往活动中控</h1>
+      <p id="detail">正在核对活动信息和管理权限，请稍候。</p>
+      <div id="actions" class="actions" hidden>
+        <a class="pill primary" href="/admin/club_manager.html?tab=vote_projects">返回赛事活动</a>
+        <a class="pill" href="/contests/">前往活动大厅</a>
+        <a id="login" class="pill" hidden>登录 / 切换账号</a>
+      </div>
+    </section>
+  </main>
+  <script>
+    (() => {
+      const eventId = new URLSearchParams(location.search).get('event');
+      if (!eventId) {
+        location.replace('/admin/club_manager.html?tab=vote_projects');
+        return;
+      }
+      const title = document.getElementById('title');
+      const detail = document.getElementById('detail');
+      const actions = document.getElementById('actions');
+      const login = document.getElementById('login');
+      function fail(heading, message, canLogin) {
+        title.textContent = heading;
+        detail.textContent = message;
+        actions.hidden = false;
+        if (canLogin) {
+          login.hidden = false;
+          login.href = '/login.html?redirect=' + encodeURIComponent(location.href);
+        }
+      }
+      fetch('/api/contests/v1/events/' + encodeURIComponent(eventId) + '/manage', {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+      }).then(async (response) => {
+        let payload = null;
+        try { payload = await response.json(); } catch (error) {}
+        const data = payload && payload.success ? payload.data : null;
+        if (response.ok && data && (data.slug || data.id)) {
+          location.replace('/contests/' + encodeURIComponent(data.slug || data.id) + '/?view=admin');
+          return;
+        }
+        if (response.status === 403) {
+          fail('无法进入活动管理', '请确认已登录，并且当前账号拥有该活动的管理权限。', true);
+        } else if (response.status === 404) {
+          fail('活动不存在或尚未发布', '请返回赛事活动页检查活动是否仍然存在。', false);
+        } else {
+          fail('无法进入活动管理', (payload && payload.message) || '请稍后重试。', false);
+        }
+      }).catch(() => {
+        fail('暂时无法连接服务', '请检查网络连接后重试。', false);
+      });
+    })();
+  </script>
+</body>
+</html>

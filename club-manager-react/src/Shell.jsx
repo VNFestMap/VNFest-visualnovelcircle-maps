@@ -115,27 +115,29 @@ export default function Shell({ state, actions, children }) {
 
   return (
     <Layout className="cm-app">
-      <header className="cm-topbar vn-topbar" data-page-header>
+      <header className="cm-topbar vn-topbar vn-topbar--platform" data-page-header>
         <div className="cm-topbar-leading">
           {isMobile && (
             <Button className="cm-menu-toggle" type="text" icon={<MenuOutlined />} onClick={() => setDrawerOpen(true)} aria-label="打开功能导航" />
           )}
           <a className="cm-brand vn-topbar-brand" href="../index.html?guest=1">
-            <span className="vn-topbar-name cm-brand-logo">
-              {window.VNFEST_LOGO_SVG ? (
-                <img alt="VNFest" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(window.VNFEST_LOGO_SVG)}`} />
-              ) : 'VNFest'}
-            </span>
+            <span className="vn-topbar-name cm-brand-logo" dangerouslySetInnerHTML={{__html:window.VNFEST_LOGO_SVG||'VNFest'}} />
             <span className="vn-topbar-divider" />
             <span className="vn-topbar-sub">同好会管理</span>
           </a>
         </div>
         <Space className="cm-topbar-actions" size={0}>
-          <Tooltip title="刷新当前数据"><Button className="cm-topbar-action" type="text" icon={<ReloadOutlined />} onClick={actions.refresh} aria-label="刷新当前数据" /></Tooltip>
-          <Button className="cm-topbar-action" type="text" icon={<GlobalOutlined />} href="../index.html" aria-label="返回地图">返回地图</Button>
-          <Button className="cm-topbar-action" type="text" icon={<BellOutlined />} href="./reviews.html" aria-label="审核中心">审核中心</Button>
+          <Tooltip title="返回地图">
+            <Button className="cm-topbar-action" type="text" icon={<GlobalOutlined />} href="../index.html?guest=1" aria-label="返回地图">返回地图</Button>
+          </Tooltip>
+          <Tooltip title="审核中心">
+            <Button className="cm-topbar-action" type="text" icon={<BellOutlined />} href="./reviews.html" aria-label="审核中心">审核中心</Button>
+          </Tooltip>
+          <Tooltip title="刷新当前数据">
+            <Button className="cm-topbar-action" data-topbar-divider-before="true" type="text" icon={<ReloadOutlined />} onClick={actions.refresh} aria-label="刷新当前数据" />
+          </Tooltip>
           <Tooltip title={state.isDark ? '切换到浅色' : '切换到深色'}>
-            <Button className="cm-topbar-action" type="text" icon={state.isDark ? <SunOutlined /> : <MoonOutlined />} onClick={actions.toggleTheme} aria-label="切换主题" />
+            <Button className="cm-topbar-action" data-theme-toggle="true" type="text" icon={state.isDark ? <SunOutlined /> : <MoonOutlined />} onClick={actions.toggleTheme} aria-label="切换主题" />
           </Tooltip>
         </Space>
       </header>
@@ -156,7 +158,7 @@ export default function Shell({ state, actions, children }) {
             {sidebar}
           </Layout.Sider>
         )}
-        <main className={state.activeTab==='vote_projects'?'cm-content cm-content--contest':'cm-content'} id="clubManagerContent">{children}</main>
+        <main className="cm-content" id="clubManagerContent">{children}</main>
       </Layout>
     </Layout>
   );

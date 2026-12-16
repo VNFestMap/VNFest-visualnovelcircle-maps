@@ -1,6 +1,9 @@
 package httpapi
 
-import "testing"
+import (
+	"net/http"
+	"testing"
+)
 
 func TestAllowedImageURLRejectsSSRF(t *testing.T) {
 	allowed := []string{
@@ -97,5 +100,16 @@ func TestImageProxyFetchURLsUpgradesLegacyBangumiHTTP(t *testing.T) {
 	}
 	if candidates[1] != raw {
 		t.Fatalf("expected legacy URL as second candidate, got %q", candidates[1])
+	}
+}
+
+func TestImageProxyRedirectsStayAllowlisted(t *testing.T) {
+	allowed, _ := http.NewRequest(http.MethodGet, "https://s.vndb.org/cv/1.jpg", nil)
+	if err := safeImageRedirect(allowed, nil); err != nil {
+		t.Fatalf("allowlisted redirect rejected: %v", err)
+	}
+	blocked, _ := http.NewRequest(http.MethodGet, "http://127.0.0.1/admin", nil)
+	if err := safeImageRedirect(blocked, nil); err == nil {
+		t.Fatal("redirect outside the image allowlist was accepted")
 	}
 }
