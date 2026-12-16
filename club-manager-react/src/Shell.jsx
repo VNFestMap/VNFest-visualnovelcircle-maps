@@ -10,10 +10,13 @@ import {
   UserOutlined,
 } from '@ant-design/icons';
 import { TAB_META, clubKey, isSuperAdmin } from './model.js';
+import brandSvg from '../../js/vnfest-logo.js?raw';
 
 /* Slider geometry lives here so the measured offset and the rendered height can
    never drift apart; the indicator itself is positioned purely by transform. */
 const SLIDER_HEIGHT = 20;
+const logoMarkup = brandSvg.match(/window\.VNFEST_LOGO_SVG\s*=\s*("(?:\\.|[^"\\])*")/);
+const VNFEST_LOGO_SVG = logoMarkup ? JSON.parse(logoMarkup[1]) : 'VNFest';
 
 const iconMap = {
   pending: <ClockCircleOutlined />, diplomatic: <GlobalOutlined />, approved: <CheckCircleOutlined />,
@@ -121,7 +124,7 @@ export default function Shell({ state, actions, children }) {
             <Button className="cm-menu-toggle" type="text" icon={<MenuOutlined />} onClick={() => setDrawerOpen(true)} aria-label="打开功能导航" />
           )}
           <a className="cm-brand vn-topbar-brand" href="../index.html?guest=1">
-            <span className="vn-topbar-name cm-brand-logo" dangerouslySetInnerHTML={{__html:window.VNFEST_LOGO_SVG||'VNFest'}} />
+            <span className="vn-topbar-logo cm-brand-logo" dangerouslySetInnerHTML={{ __html: VNFEST_LOGO_SVG }} />
             <span className="vn-topbar-divider" />
             <span className="vn-topbar-sub">同好会管理</span>
           </a>

@@ -1,4 +1,5 @@
 <script>
+ import {VNFEST_LOGO_SVG as logo} from '../vnfest-brand.js';
  let {
   title='赛事活动',
   auth=null,
@@ -14,7 +15,6 @@
   onPrimary=null,
   children
  }=$props();
- const logo=typeof window!=='undefined'?window.VNFEST_LOGO_SVG:'';
  let accountHref=$derived(auth?.user_id?'/user.html':'/login.html?redirect='+encodeURIComponent(typeof location!=='undefined'?location.pathname+location.search:'/contests/'));
  let primary=$derived(hall?{href:'/index.html?guest=1',label:'返回地图'}:parentHref?{href:parentHref,label:parentLabel||'返回'}:{href:'/contests/',label:'赛事大厅'});
  function followPrimary(event){if(!onPrimary)return;event.preventDefault();onPrimary()}
@@ -23,7 +23,7 @@
  <div class="vn-topbar-leading">
   <a class="vn-topbar-brand" href="/index.html?guest=1" aria-label="VNFest 首页">
    <span class="vn-topbar-logo">
-    {#if logo}{@html logo}{:else}<span class="vn-topbar-wordmark">VNFest</span>{/if}
+    {@html logo}
    </span>
    <span class="vn-topbar-divider" aria-hidden="true"></span>
    <span class="vn-topbar-sub" title={title}>{title}</span>

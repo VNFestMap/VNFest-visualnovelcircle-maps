@@ -1159,8 +1159,21 @@ button.insights-kpi { font: inherit; cursor: pointer; }
 </style>
 <link rel="stylesheet" href="./reviews-workspace.css?v=20260930-motion1">
   <link rel="stylesheet" href="../css/button-shapes.css?v=20261002-pill-v1">
+  <link rel="stylesheet" href="../css/site-header.css?v=20261217-svg-brand">
+  <script src="../js/vnfest-logo.js?v=20261217-svg-brand"></script>
 <link rel="stylesheet" href="../css/opinion-admin-integrated.css?v=20261031-dark2">
 <script defer src="../js/opinion-letters-integrated.js?v=20261031"></script>
+
+<style>
+/* Canonical VNFest mark in the standalone admin shell. */
+.admin-vnf-mark{display:inline-flex;align-items:center;gap:10px;min-width:0;color:inherit;text-decoration:none}
+.admin-vnf-mark .vn-topbar-logo{display:inline-flex;align-items:center;width:98px;--mark-ink:#f6f6f3;--mark-accent:#f95c50}
+.admin-vnf-mark .vn-topbar-logo svg{display:block;width:100%;height:auto}
+.admin-vnf-mark .brand-badge{align-self:center}
+@media(min-width:900px){.topbar-left .admin-vnf-mark--topbar{display:none}}
+.topbar-left .admin-vnf-mark--topbar .vn-topbar-logo{width:84px;--mark-ink:var(--color-text);--mark-accent:#f95c50}
+.topbar-left .admin-vnf-mark--topbar{display:inline-flex;flex:0 0 auto}
+</style>
 </head>
 <body>
 <div class="app-layout">
@@ -1168,7 +1181,7 @@ button.insights-kpi { font: inherit; cursor: pointer; }
   <div class="sidebar-overlay" id="sidebarOverlay"></div>
   <aside class="sidebar" id="sidebar" data-component="Sidebar Navigation" data-od-id="sidebar">
     <div class="sidebar-brand">
-      <h2>VNFest <span class="brand-badge">Admin</span></h2>
+      <h2><a class="admin-vnf-mark" href="../index.html?guest=1" aria-label="返回 VNFest 地图"><span class="vn-topbar-logo" data-vnf-mark></span><span class="brand-badge">Admin</span></a></h2>
       <p>超级管理控制台 v2.0</p>
     </div>
     <nav class="sidebar-nav">
@@ -1228,6 +1241,7 @@ button.insights-kpi { font: inherit; cursor: pointer; }
   <main class="main-content">
     <header class="topbar" data-component="Top Bar" data-od-id="topbar">
       <div class="topbar-left">
+        <a class="admin-vnf-mark admin-vnf-mark--topbar" href="../index.html?guest=1" aria-label="返回 VNFest 地图"><span class="vn-topbar-logo" data-vnf-mark></span></a>
         <button class="mobile-menu-btn" id="mobileMenuBtn"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4h14M2 9h14M2 14h14"/></svg></button>
         <span class="breadcrumb" id="breadcrumb">数据看板</span>
         <span class="page-title" id="pageTitle">数据概览</span>
@@ -5091,6 +5105,9 @@ renderClubsTable=(...args)=>{const result=workspaceRenderClubs(...args);workspac
     else await loadModuleData('dashboard');
   }
 })();
+</script>
+<script>
+(function(){var mark=window.VNFEST_LOGO_SVG||'';if(!/^\s*<svg[\s>]/i.test(mark))return;Array.prototype.forEach.call(document.querySelectorAll('.admin-vnf-mark .vn-topbar-logo'),function(slot){slot.innerHTML=mark;});})();
 </script>
 </body>
 </html>

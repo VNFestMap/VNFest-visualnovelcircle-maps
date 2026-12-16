@@ -4,8 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>题库 JSON 规范 - Galgame 同好会地图</title>
-<link rel="stylesheet" href="../css/site-header.css?v=20260827-site-header" />
-<script defer src="../js/site-header.js?v=20260827-site-header"></script>
+<link rel="stylesheet" href="../css/site-header.css?v=20261217-svg-brand" />
+<script src="../js/vnfest-logo.js?v=20261217-svg-brand"></script>
+<script defer src="../js/site-header.js?v=20261217-svg-brand"></script>
 <script src="../js/theme-runtime.js?v=20260702-theme"></script>
 <style>
 *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
@@ -31,7 +32,11 @@ html[data-theme="light"] {
 body { background: var(--bg); color: var(--text-primary); font-family: var(--font); font-size: 14px; line-height: 1.7; }
 .qd-topbar-wrap { position: sticky; top: 0; z-index: 50; }
 .qd-topbar-wrap .vn-topbar { background: var(--surface); }
-.doc { max-width: 860px; margin: 0 auto; padding: 26px 16px 80px; }
+html, body { max-width: 100%; overflow-x: hidden; }
+.doc { width: 100%; max-width: 860px; min-width: 0; margin: 0 auto; padding: 26px 16px 80px; }
+.card { min-width: 0; overflow-x: auto; }
+table { table-layout: auto; }
+pre { max-width: 100%; box-sizing: border-box; }
 .doc h2 { font-size: 18px; margin: 30px 0 10px; color: var(--accent-gold); }
 .doc h2:first-of-type { margin-top: 0; }
 .doc p { color: var(--text-secondary); margin: 8px 0; }

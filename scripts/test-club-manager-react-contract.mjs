@@ -24,7 +24,7 @@ assert.doesNotMatch(shell, /<script(?![^>]*\bsrc=)[^>]*>/i, 'the shell must not 
 
 /* ========== 外壳引用的哈希产物必须真实存在 ========== */
 const js = shell.match(/\.\/club-manager-assets\/(index-[\w-]+\.js)/)?.[1];
-const style = shell.match(/\.\/club-manager-assets\/(index-[\w-]+\.css)/)?.[1];
+const style = shell.match(/\.\/club-manager-assets\/(?:index|style)-[\w-]+\.css/)?.[0].replace('./club-manager-assets/','');
 assert.ok(js && fs.existsSync(path.join(root, 'admin/club-manager-assets', js)), `missing entry script ${js}`);
 assert.ok(style && fs.existsSync(path.join(root, 'admin/club-manager-assets', style)), `missing entry stylesheet ${style}`);
 
@@ -99,7 +99,10 @@ assert.ok(sourceFiles.length >= 15, `expected the full React source tree, found 
 for (const file of sourceFiles) {
   const relative = path.relative(root, file).replaceAll('\\', '/');
   const source = fs.readFileSync(file, 'utf8');
-  assert.doesNotMatch(source, /dangerouslySetInnerHTML|\.innerHTML|onclick=|oninput=|onchange=/, `${relative} must not build HTML strings or inline handlers`);
+  const trustedBrandSvg = relative === 'club-manager-react/src/Shell.jsx';
+  const htmlPattern = trustedBrandSvg ? /\.innerHTML|onclick=|oninput=|onchange=/ : /dangerouslySetInnerHTML|\.innerHTML|onclick=|oninput=|onchange=/;
+  assert.doesNotMatch(source, htmlPattern, `${relative} must not build HTML strings or inline handlers`);
+  if (trustedBrandSvg) assert.match(source, /VNFEST_LOGO_SVG.*dangerouslySetInnerHTML|dangerouslySetInnerHTML.*VNFEST_LOGO_SVG/, 'only the canonical SVG source may be rendered as trusted brand markup');
   if (!relative.endsWith('main.jsx')) {
     assert.doesNotMatch(source, /document\.getElementById|document\.querySelector/, `${relative} must not query the document imperatively`);
   }

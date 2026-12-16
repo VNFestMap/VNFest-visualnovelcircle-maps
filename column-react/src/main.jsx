@@ -2067,7 +2067,7 @@ function TopBarSync({ title, showBack, navigate }) {
   useEffect(() => {
     const topbar = document.querySelector('.topbar');
     if (!topbar) return;
-    const sub = topbar.querySelector('.topbar-sub');
+    const sub = topbar.querySelector('.topbar-sub, .vn-topbar-sub');
     if (sub) sub.textContent = title;
     document.title = `${title} · VNFest`;
     let back = topbar.querySelector('.pt-topbar-back');

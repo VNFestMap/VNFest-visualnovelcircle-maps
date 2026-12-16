@@ -33,9 +33,16 @@
           if (message) message.textContent = '空间权限暂时无法确认，请稍后重试。';
         });
     </script>
+    <link rel="stylesheet" href="css/site-header.css?v=20261217-svg-brand">
+    <script src="js/vnfest-logo.js?v=20261217-svg-brand"></script>
+    <script defer src="js/site-header.js?v=20261217-svg-brand"></script>
     <link rel="stylesheet" href="css/button-shapes.css?v=20261002-pill-v1">
 </head>
   <body>
+    <header class="vn-topbar" data-page-header>
+      <a class="vn-topbar-brand" href="./index.html?guest=1" aria-label="返回地图"><span class="vn-topbar-name">VNFest</span><span class="vn-topbar-divider" aria-hidden="true"></span><span class="vn-topbar-sub">同好会空间</span></a>
+      <nav class="vn-topbar-actions" aria-label="页面操作"><a class="vn-topbar-action" href="./index.html?guest=1">返回地图</a></nav>
+    </header>
     <main>
       <h1>活动</h1>
       <p id="spaceGateMessage">正在确认空间访问权限…</p>

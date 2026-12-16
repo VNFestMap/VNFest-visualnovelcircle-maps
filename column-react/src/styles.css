@@ -209,6 +209,54 @@ button { cursor: pointer; background: none; border: none; padding: 0; }
 }
 
 @media (max-width: 680px) {
+  .topbar.vn-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+  }
+  /* Mobile uses the same SVG brand as desktop. Keep the compact feed header
+     on one line and let the space subtitle truncate before the actions. */
+  .topbar.vn-topbar {
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 10px;
+    min-height: 56px;
+    padding: 0 14px;
+    background: var(--pt-panel);
+    border-bottom: 1px solid var(--pt-line);
+  }
+  .topbar.vn-topbar .vn-topbar-leading {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 44px;
+    overflow: hidden;
+  }
+  .topbar.vn-topbar .vn-topbar-brand {
+    gap: 8px;
+    max-width: 100%;
+    min-height: 44px;
+    overflow: hidden;
+  }
+  .topbar.vn-topbar .vn-topbar-logo {
+    width: 78px;
+  }
+  .topbar.vn-topbar .vn-topbar-divider {
+    height: 16px;
+    margin: 0;
+  }
+  .topbar.vn-topbar .vn-topbar-sub {
+    display: inline;
+    max-width: 32vw;
+    color: var(--pt-muted);
+    font-size: 12.5px;
+  }
+  .topbar.vn-topbar .vn-topbar-actions {
+    align-items: center;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: 5px;
+    margin-left: auto;
+  }
   .topbar {
     position: sticky;
     top: 0;
@@ -253,6 +301,23 @@ button { cursor: pointer; background: none; border: none; padding: 0; }
     font-size: 12px;
     font-weight: 500;
     white-space: nowrap;
+  }
+  .topbar.vn-topbar .vn-topbar-action,
+  .topbar.vn-topbar .vn-topbar-actions > a,
+  .topbar.vn-topbar .vn-topbar-actions > button {
+    min-height: 40px;
+    padding: 0 10px;
+    border: 1px solid var(--pt-line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--pt-muted);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .topbar.vn-topbar .vn-topbar-actions > button:has(svg):not(:has(span)) {
+    width: 40px;
+    padding: 0;
   }
   /* 板块列头条全部去掉，标题由顶栏承担 */
   .pt-col-header { display: none !important; }

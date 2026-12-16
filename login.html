@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="./css/auth-shared.css?v=20261001-auth-polish-v2" />
 <script defer src="./js/auth-ui.js?v=20261001-auth-polish"></script>
 <script defer src="./js/page-background.js?v=20260812-preferences"></script>
+<script src="./js/vnfest-logo.js?v=20261217-svg-brand"></script>
 <style>
 
 /* Centered account page. Tokens: warm neutral / VNFest red, 4px spacing,
@@ -84,10 +85,10 @@ html.has-vnfest-wallpaper .login-backdrop::before { display: none; }
 .brand-mark { display: inline-flex; align-items: center; gap: 12px; min-width: 0; min-height: 44px;
   border-radius: 8px; transition: color 180ms ease; }
 .brand-mark:hover { color: var(--primary); }
-.brand-symbol { flex: 0 0 44px; width: 44px; height: 44px; display: grid; place-items: center;
-  overflow: hidden; border-radius: 12px; background: #fff; }
-.brand-symbol img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
-.brand-mark strong { min-width: 0; font-size: 20px; font-weight: 650; letter-spacing: .04em; line-height: 1.4; white-space: nowrap; }
+.brand-symbol { flex: 0 0 auto; width: 104px; height: 40px; display: inline-flex; align-items: center; }
+.brand-symbol .vn-topbar-logo { display: inline-flex; align-items: center; width: 104px; --mark-ink: var(--text); --mark-accent: #f95c50; }
+.brand-symbol .vn-topbar-logo svg { display: block; width: 100%; height: auto; }
+.brand-mark strong { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .header-actions { display: flex; align-items: center; gap: 20px; }
 .home-link { font-size: 14px; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
 .home-link svg { width: 16px; height: 16px; }
@@ -145,7 +146,8 @@ html.has-vnfest-wallpaper .login-backdrop::before { display: none; }
   .brand-mark { gap: 8px; }
   .brand-mark strong { font-size: 16px; letter-spacing: 0; }
   :root[lang^='ja'] .brand-mark strong { white-space: normal; text-wrap: balance; }
-  .brand-symbol { flex-basis: 30px; width: 30px; height: 30px; border-radius: 9px; }
+  .brand-symbol { width: 86px; height: 32px; }
+  .brand-symbol .vn-topbar-logo { width: 86px; }
   .header-actions { flex: 0 0 auto; gap: 8px; }
   .home-link { justify-content: center; width: 44px; border-radius: 50%; }
   .home-link:hover { background: var(--auth-surface-raised); }
@@ -202,7 +204,7 @@ html.has-vnfest-wallpaper .login-backdrop::before { display: none; }
 </div>
 <header class="page-header">
   <a class="brand-mark" href="index.html?guest=1" aria-label="返回地图">
-    <span class="brand-symbol"><img src="/images/logo.png" alt="" decoding="async"></span>
+    <span class="brand-symbol"><span class="vn-topbar-logo" data-vnf-mark></span></span>
     <strong>视觉小说学园祭</strong>
   </a>
   <nav class="header-actions" aria-label="页面导航">
@@ -1290,5 +1292,8 @@ init();
 })();
 </script>
 
+<script>
+(function(){var mark=window.VNFEST_LOGO_SVG||'';if(!/^\s*<svg[\s>]/i.test(mark))return;Array.prototype.forEach.call(document.querySelectorAll('[data-vnf-mark]'),function(slot){slot.innerHTML=mark;});})();
+</script>
 </body>
 </html>

@@ -118,8 +118,9 @@ function renderPage(content, club, lang = 'zh') {
   <script src="../../js/language-static-ja.js?v=20260813-language"></script>
   <script defer src="../../js/analytics.js?v=20260905-analytics"></script>
   <title>${escapeHtml(articleContent.title)} - ${interfaceLabels.page}</title>
-  <link rel="stylesheet" href="../../css/site-header.css?v=20260827-site-header">
-  <script defer src="../../js/site-header.js?v=20260827-site-header"></script>
+  <link rel="stylesheet" href="../../css/site-header.css?v=20261217-svg-brand">
+  <script src="../../js/vnfest-logo.js?v=20261217-svg-brand"></script>
+  <script defer src="../../js/site-header.js?v=20261217-svg-brand"></script>
   <link rel="stylesheet" href="../wiki.css?v=20260817-editor-workbench">
   <link rel="stylesheet" href="../../css/button-shapes.css?v=20261002-pill-v1">
 </head>
@@ -379,13 +380,23 @@ function renderWikiHome(manifest, libraryDocs, featureSlots) {
   <script src="../js/language-static-ja.js?v=20260813-language"></script>
   <script defer src="../js/analytics.js?v=20260905-analytics"></script>
   <title>VNFest WIKI</title>
-  <link rel="stylesheet" href="./wiki.css">
+  <link rel="stylesheet" href="../css/site-header.css?v=20261217-svg-brand">
+  <script src="../js/vnfest-logo.js?v=20261217-svg-brand"></script>
+  <script defer src="../js/site-header.js?v=20261217-svg-brand"></script>
+  <link rel="stylesheet" href="./wiki.css?v=20261217-svg-brand">
   <link rel="stylesheet" href="../css/button-shapes.css?v=20261002-pill-v1">
 </head>
 <body class="wiki-index-body">
-  <header class="wiki-header wiki-site-header">
-    <a href="../index.html">Galgame 同好会地图</a>
-    <span>VNFest WIKI</span>
+  <header class="wiki-header wiki-site-header vn-topbar" data-page-header data-header-manual>
+    <a class="vn-topbar-brand" href="../index.html?guest=1" aria-label="返回地图">
+      <span class="vn-topbar-name">VNFest</span>
+      <span class="vn-topbar-divider" aria-hidden="true"></span>
+      <span class="vn-topbar-sub">WIKI</span>
+    </a>
+    <nav class="vn-topbar-actions" aria-label="页面操作">
+      <a class="vn-topbar-action" href="../index.html?guest=1">返回地图</a>
+      <a class="vn-topbar-action" href="./guide/index.html">使用文档</a>
+    </nav>
   </header>
   <main class="wiki-index-page wiki-encyclopedia-layout">
     <aside class="wiki-index-sidebar" aria-label="站点目录">

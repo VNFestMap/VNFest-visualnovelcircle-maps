@@ -68,6 +68,34 @@ body.dark,
   line-height: 1.35;
 }
 
+/* Canonical VNFest SVG wordmark used by shared first-party headers. */
+.vn-topbar-logo {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: 88px;
+  --mark-ink: var(--vn-text-strong, var(--vn-header-text, #111111));
+  --mark-accent: #f95c50;
+}
+
+.vn-topbar-logo svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.vn-topbar-name--sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .vn-topbar-divider {
   width: 1px;
   height: 18px;
@@ -319,6 +347,10 @@ body.dark,
     min-height: 44px;
   }
 
+  .vn-topbar-logo {
+    width: 78px;
+  }
+
   .vn-topbar-actions {
     align-items: stretch;
     gap: 4px;
@@ -365,4 +397,282 @@ body.dark,
   .vn-topbar-actions > button:active {
     transform: none;
   }
+}
+
+/* Unified platform header for the contest hall, activity control centre and
+   club manager. Keeps the brand, location and action groups in one rhythm. */
+.vn-topbar.vn-topbar--platform {
+  box-sizing: border-box;
+  height: 56px;
+  min-height: 56px;
+  padding: 0 clamp(14px, 2.4vw, 24px);
+  gap: 12px;
+  flex-wrap: nowrap;
+  align-items: center;
+  color: var(--vn-text, var(--vn-header-action));
+  background: color-mix(in srgb, var(--vn-surface, #ffffff) 90%, transparent);
+  border-bottom: 1px solid var(--vn-border, var(--vn-header-border));
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  position: sticky;
+  top: 0;
+}
+
+.vn-topbar--platform {
+  z-index: 40;
+}
+
+.vn-topbar.vn-topbar--platform.vn-topbar--light {
+  --vn-surface: #ffffff;
+  --vn-surface-raised: #f1f1f0;
+  --vn-text: #262626;
+  --vn-text-strong: #111111;
+  --vn-text-muted: #686868;
+  --vn-border: rgba(0, 0, 0, 0.10);
+  --vn-border-strong: rgba(0, 0, 0, 0.18);
+}
+
+.vn-topbar--platform .vn-topbar-leading {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.vn-topbar--platform .vn-topbar-brand {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 40px;
+  gap: 8px;
+  overflow: hidden;
+  color: var(--vn-text-strong, var(--vn-header-text));
+}
+
+.vn-topbar--platform .vn-topbar-logo {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: 88px;
+  --mark-ink: var(--vn-text-strong, #111111);
+  --mark-accent: #f95c50;
+}
+
+.vn-topbar--platform .vn-topbar-logo svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.vn-topbar--platform .vn-topbar-wordmark {
+  color: var(--vn-text-strong, #111111);
+  font: 800 17px/1 "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  letter-spacing: -0.03em;
+}
+
+.vn-topbar--platform .vn-topbar-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0;
+  background: var(--vn-border-strong, var(--vn-header-border-strong));
+  flex: 0 0 auto;
+}
+
+.vn-topbar--platform .vn-topbar-sub {
+  min-width: 0;
+  color: var(--vn-text-muted, var(--vn-header-muted));
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.vn-topbar--platform .vn-topbar-actions {
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 8px;
+  flex-wrap: nowrap;
+  margin-left: auto;
+}
+
+.vn-topbar--platform .vn-topbar-action {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--vn-border, var(--vn-header-border));
+  border-radius: 999px;
+  color: var(--vn-text, var(--vn-header-action));
+  background: color-mix(in srgb, var(--vn-surface, #ffffff) 72%, transparent);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  box-shadow: none;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.vn-topbar--platform .vn-topbar-action:hover {
+  color: var(--vn-text-strong, var(--vn-header-text));
+  background: var(--vn-surface-raised, var(--vn-header-hover));
+  border-color: var(--vn-border-strong, var(--vn-header-border-strong));
+}
+
+.vn-topbar--platform .vn-topbar-action:active {
+  transform: translateY(1px);
+}
+
+.vn-topbar--platform .vn-topbar-action.is-icon {
+  width: 36px;
+  min-width: 36px;
+  padding: 0;
+}
+
+.vn-topbar--platform .vn-topbar-actions > .m3-button {
+  box-sizing: border-box;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--vn-border, var(--vn-header-border));
+  border-radius: 999px;
+  color: var(--vn-text, var(--vn-header-action));
+  background: color-mix(in srgb, var(--vn-surface, #ffffff) 72%, transparent);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.vn-topbar--platform .vn-topbar-icon {
+  display: block;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 680px) {
+  .vn-topbar.vn-topbar--platform {
+    height: 56px;
+    min-height: 56px;
+    padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+    gap: 8px;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .vn-topbar--platform .vn-topbar-leading {
+    min-height: 0;
+  }
+
+  .vn-topbar--platform .vn-topbar-brand {
+    min-height: 44px;
+    gap: 6px;
+  }
+
+  .vn-topbar--platform .vn-topbar-logo {
+    width: 72px;
+  }
+
+  .vn-topbar--platform .vn-topbar-actions {
+    align-items: center;
+    gap: 6px;
+  }
+
+  .vn-topbar--platform .vn-topbar-action {
+    height: 44px;
+    min-height: 44px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+
+  .vn-topbar--platform .vn-topbar-action.is-icon {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .vn-topbar--platform .vn-topbar-actions > .m3-button {
+    height: 44px;
+    min-height: 44px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .vn-topbar.vn-topbar--platform {
+    padding-right: 10px;
+    padding-left: 10px;
+    gap: 6px;
+  }
+
+  .vn-topbar--platform .vn-topbar-logo {
+    width: 64px;
+  }
+
+  .vn-topbar--platform .vn-topbar-action {
+    padding: 0 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vn-topbar--platform .vn-topbar-action {
+    transition: none;
+  }
+
+  .vn-topbar--platform .vn-topbar-action:active {
+    transform: none;
+  }
+}
+
+/* Manual GalOnly showcase headers keep their event identity and gain the
+   canonical VNFest SVG as the leading brand. */
+.showcase-header .header-brand{display:inline-flex;align-items:center;gap:12px;min-width:0;color:var(--fg-soft);text-decoration:none}
+.showcase-header .vn-topbar-logo{display:inline-flex;align-items:center;flex:0 0 auto;width:82px;--mark-ink:var(--fg);--mark-accent:#f95c50}
+.showcase-header .vn-topbar-logo svg{display:block;width:100%;height:auto}
+.showcase-header .brand-mark{display:none}
+.showcase-header .brand-copy{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.showcase-header .brand-copy strong{font:700 15px/1.2 'Noto Serif CJK SC','Songti SC','SimSun',serif;letter-spacing:.06em;color:var(--fg-soft);white-space:nowrap}
+.showcase-header .brand-copy em{font:700 13px/1 Georgia,serif;color:var(--brand-gold);font-style:normal;letter-spacing:.04em;margin-left:5px}
+.showcase-header .brand-copy small{color:var(--fg-muted);font-size:7px;letter-spacing:1.6px;line-height:1.2;white-space:nowrap}
+@media(max-width:560px){.showcase-header .vn-topbar-logo{width:68px}.showcase-header .brand-copy strong{font-size:12px}.showcase-header .brand-copy small{display:none}}
+@media(max-width:390px){.showcase-header .brand-copy{display:none}}
+
+/* Poster/GalOnly family: shared header with the event title retained after the
+   canonical VNFest SVG. */
+.poster-header.vn-topbar{display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:58px;padding:8px clamp(14px,3vw,28px);color:var(--fg,var(--vn-header-action));background:var(--shell,var(--vn-header-bg));border-bottom:1px solid var(--border,var(--vn-header-border));position:relative;z-index:30}
+.poster-header.vn-topbar .vn-topbar-logo{width:88px;--mark-ink:var(--fg,var(--vn-header-text));--mark-accent:#f95c50}
+.poster-header.vn-topbar .vn-topbar-divider{background:var(--border,var(--vn-header-border-strong))}
+.poster-header.vn-topbar .vn-topbar-sub{color:var(--fg-soft,var(--vn-header-muted));font-weight:600}
+.poster-header.vn-topbar .vn-topbar-actions{display:flex;align-items:center;gap:12px;margin-left:auto}
+.poster-header.vn-topbar .vn-topbar-action{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 12px;border:1px solid var(--border,var(--vn-header-border));border-radius:999px;color:var(--fg,var(--vn-header-action));background:transparent;font:600 12.5px/1 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif;text-decoration:none;white-space:nowrap}
+.poster-header.vn-topbar .vn-topbar-action:hover{background:var(--vn-header-hover);text-decoration:none}
+.poster-header.vn-topbar .vn-topbar-action.is-icon{width:36px;padding:0}
+@media(max-width:680px){.poster-header.vn-topbar{min-height:56px;padding:8px 12px;gap:8px;flex-wrap:nowrap}.poster-header.vn-topbar .vn-topbar-logo{width:72px}.poster-header.vn-topbar .vn-topbar-divider,.poster-header.vn-topbar .vn-topbar-sub{display:none}.poster-header.vn-topbar .vn-topbar-actions{flex:0 0 auto;flex-wrap:nowrap;gap:4px;margin-left:auto}.poster-header.vn-topbar .vn-topbar-action{min-height:40px;padding:0 9px;font-size:11.5px}.poster-header.vn-topbar .vn-topbar-action.is-icon{width:40px}}
+
+/* 3D observatory shared header mark. */
+.topbar.vn-topbar .vn-topbar-brand{display:inline-flex;align-items:center;gap:10px;min-width:0;color:var(--text);text-decoration:none}
+.topbar.vn-topbar .vn-topbar-logo{display:inline-flex;align-items:center;width:84px;--mark-ink:var(--text);--mark-accent:#f95c50}
+.topbar.vn-topbar .vn-topbar-logo svg{display:block;width:100%;height:auto}
+.topbar.vn-topbar .vn-topbar-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+@media(max-width:680px){.topbar.vn-topbar{gap:8px;padding:6px 10px;min-height:52px}.topbar.vn-topbar .vn-topbar-logo{width:68px}.topbar.vn-topbar .vn-topbar-actions{gap:5px;flex-wrap:wrap;justify-content:flex-end}.topbar.vn-topbar .vn-topbar-action{min-height:36px;padding:0 9px;font-size:11px}}
+
+/* Mobile guards for legacy manual headers whose page CSS predates the shared
+   skeleton. */
+@media(max-width:680px){
+  .vn-topbar{box-sizing:border-box;max-width:100vw;overflow-x:clip}
+  .vn-topbar-leading,.vn-topbar-brand,.vn-topbar-actions{min-width:0;max-width:100%}
+  .vn-topbar-actions{flex-wrap:wrap}
+  .vn-topbar-brand .vn-topbar-sub{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .admin-topbar--manual{flex-wrap:wrap}
+  .admin-topbar--manual .vn-topbar-leading{flex:1 1 auto;overflow:hidden}
+  .admin-topbar--manual .vn-topbar-actions{flex:1 1 100%;margin-left:0;justify-content:flex-start}
+}
+@media(max-width:420px){
+  .vn-topbar-actions{gap:4px}
+  .vn-topbar-action{padding:0 9px;font-size:11.5px}
+  .vn-topbar-action.is-icon{width:40px}
 }

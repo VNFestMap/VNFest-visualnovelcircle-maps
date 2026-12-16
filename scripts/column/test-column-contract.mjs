@@ -36,10 +36,6 @@ for (const action of ['bootstrap', 'feed', 'detail', 'mine', 'create', 'delete',
 const schema = read('includes/posts/schema.php');
 for (const table of ['posts', 'post_likes', 'post_attachments']) contains('includes/posts/schema.php', table);
 
-const voteProjectsApi = read('api/vote_projects.php');
-for (const action of ["case 'list'", "case 'my_manageable'", "case 'get'"]) contains('api/vote_projects.php', action);
-check(voteProjectsApi.includes("project_type = ?"), 'vote project list should support activity type filtering');
-
 contains('scripts/migrate.php', 'postsMigrateSchema');
 check(!read('scripts/migrate.php').includes('columnMigrateSchema'), 'old column migration must be unhooked');
 
@@ -53,10 +49,20 @@ for (const relative of ['api/posts.php', 'api/messages.php', 'api/post_images.ph
   check(read(relative).includes('postsRequireSpaceAccess'), `${relative} should enforce space access`);
 }
 
+// Every top-level shell renders the canonical site SVG on desktop and mobile.
+// Guard the shared runtime, the feed entry, and the contest/manager headers.
+contains('column-react/index.html', '/js/vnfest-logo.js');
+contains('js/site-header.js', 'vn-topbar-logo');
+contains('css/site-header.css', '.vn-topbar-logo');
+contains('contest-app/src/vnfest-brand.js', '../../js/vnfest-logo.js?raw');
+contains('contest-app/src/components/ContestHeader.svelte', '{@html logo}');
+contains('column-react/src/main.jsx', ".querySelector('.topbar-sub, .vn-topbar-sub')");
+
 const react = read('column-react/src/main.jsx');
 for (const route of ['/column/', '/column/?tab=activity', '/column/post/', '/column/my/', '/column/user/', '/column/messages/', '/column/search/']) check(react.includes(route), `React route missing: ${route}`);
-for (const phrase of ['有什么新鲜事', '同好会动态', '个人空间', '引用转发', '已经到底啦', '关注', '为你推荐', '关联同好会', '消息', '好友', '活动一览', '正在进行']) contains('column-react/src/main.jsx', phrase);
-check(react.includes('vote_projects.php'), 'activity page should read public vote projects');
+for (const phrase of ['有什么新鲜事', '同好会动态', '个人空间', '引用转发', '已经到底啦', '关注', '为你推荐', '关联同好会', '消息', '好友', '活动一览', '赛事活动', '进入萌战', '进入十二器']) contains('column-react/src/main.jsx', phrase);
+check(react.includes('/contests/?type='), 'activity page should link into the two contest type entrances');
+check(!react.includes('/api/contests/v1/events'), 'activity page should not render a public contest event list below the two contest type entrances');
 check(!react.includes('推文'), '推文 wording must stay replaced by 动态');
 check(react.includes('CropModal'), 'crop modal must exist');
 check(react.includes('function normalizeMediaUrl'), 'column images should normalize legacy escaped external URLs');
@@ -75,7 +81,7 @@ for (const token of ['--pt-accent', 'var(--vn-primary)', 'prefers-reduced-motion
 check(!styles.includes('has-vnfest-wallpaper'), 'wallpaper stays disabled on this page');
 
 const entry = read('column-react/index.html');
-for (const required of ['site-header.js', 'site-header.css', 'topbar', 'data-page-name']) check(entry.includes(required), `entry missing: ${required}`);
+for (const required of ['vnfest-logo.js', 'site-header.js', 'site-header.css', 'topbar', 'data-page-name']) check(entry.includes(required), `entry missing: ${required}`);
 check(!entry.includes('page-background.js'), 'page background must stay disabled');
 
 const built = read('column/index.html');
