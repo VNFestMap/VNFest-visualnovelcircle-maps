@@ -8,6 +8,7 @@ const siteRoot = dirname(root);
 
 function walk(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.name === '.local' || entry.name === 'node_modules') return [];
     const absolute = join(directory, entry.name);
     if (entry.isDirectory()) return walk(absolute);
     return entry.isFile() && entry.name.toLowerCase().endsWith('.html') ? [absolute] : [];
@@ -44,6 +45,14 @@ for (const page of pages) {
   const html = readFileSync(page, 'utf8');
   const cssMatches = [...html.matchAll(/<link\b[^>]*href=["']([^"']*site-header\.css[^"']*)["'][^>]*>/gi)];
   const jsMatches = [...html.matchAll(/<script\b[^>]*src=["']([^"']*site-header\.js[^"']*)["'][^>]*>/gi)];
+  if (name === 'admin/club_manager.html') {
+    assert.equal(cssMatches.length, 1);
+    assert.equal(jsMatches.length, 0, 'Manager renders its own React header');
+    const shell = readFileSync(join(siteRoot, 'club-manager-react/src/Shell.jsx'), 'utf8');
+    assert.equal((shell.match(/<header\b/g) || []).length, 1);
+    assert.ok(shell.includes('vnfest-logo.js?raw'));
+    continue;
+  }
   if (!cssMatches.length && !jsMatches.length) continue; // legacy embedded form shells are outside the shared header family
   assert.equal(cssMatches.length, 1, `${name}: shared header CSS must be loaded exactly once`);
   assert.equal(jsMatches.length, 1, `${name}: shared header runtime must be loaded exactly once`);
